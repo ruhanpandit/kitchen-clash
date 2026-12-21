@@ -106,8 +106,8 @@ canvas#c {
 }
 #quit {
   position: fixed;
-  right: 14px;
-  bottom: 14px;
+  left: 14px;
+  bottom: 72px;
   z-index: 5;
 }
 /* HUD */
@@ -718,7 +718,7 @@ input:focus {
 #stick {
   position: absolute;
   left: 26px;
-  bottom: 76px;
+  bottom: 136px;
   width: 132px;
   height: 132px;
   border-radius: 50%;
