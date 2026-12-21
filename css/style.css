@@ -879,3 +879,13 @@ input:focus {
   height: 34px;
   padding: 0;
 }
+/* soda refill ring */
+.ring.small {
+  width: 30px;
+  height: 30px;
+  border-width: 2px;
+}
+.ring.small span {
+  width: 13px;
+  height: 13px;
+}

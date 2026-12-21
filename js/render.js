@@ -76,7 +76,7 @@ function setItem(v, g, it) {
     v.pop = 1;
   }
 }
-function ring(id, x, y, z, frac, col, icon, warn) {
+function ring(id, x, y, z, frac, col, icon, warn, small) {
   let r = rings.get(id);
   if (!r) {
     r = el('ring');
@@ -87,6 +87,7 @@ function ring(id, x, y, z, frac, col, icon, warn) {
   r.style.background = `conic-gradient(${col} ${frac * 360}deg,#4b4660 0)`;
   if (r.i.textContent !== icon) r.i.textContent = icon;
   r.classList.toggle('warn', !!warn);
+  r.classList.toggle('small', !!small);
   pin(r, x, y, z, 1);
 }
 const E0 = [0, null, 0];
@@ -146,8 +147,7 @@ function render(v, dt) {
         });
       heat(T, p);
     }
-    if (T.k === 'S' && p > 0)
-      ring(T.i, T.x, 2.2, T.z, 1 - p, '#35b8ff', String(Math.ceil(p * SODA_COOLDOWN)));
+    if (T.k === 'S' && p > 0) ring(T.i, T.x, 2.1, T.z, 1 - p, '#35b8ff', '', false, true);
     if (burnt && COOK_TIME[T.k]) {
       so.fire++;
       for (let i = 0; i < 2; i++) if (Math.random() < dt * 26) fxFire(T.x, 1.05, T.z);
