@@ -32,7 +32,7 @@
   <label for="nick">Nickname</label><input id="nick" maxlength="14" autocomplete="off" spellcheck="false">
   <label>Chef hat color</label><div id="cols"></div>
   <div class="row"><button class="btn big" id="bHost">Create Kitchen</button></div>
-  <div class="row"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Kitchen code"><button class="btn" id="bJoin">Join</button><button class="btn" id="bSolo">Solo</button></div>
+  <div class="row"><input id="code" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Kitchen code"><button class="btn" id="bJoin">Join</button><button class="btn" id="bSolo">Solo</button></div>
   <div id="msg" role="status"></div>
   <div class="sub">Fan-made tribute to Chef Showdown, not affiliated with Mojiworks</div>
 </div>
@@ -59,10 +59,11 @@
 <div id="over" class="panel hide"><h2>SHIFT OVER!</h2><div class="big3"></div><div id="res"></div><div class="row"><button class="btn big" id="bAgain">Play Again</button><span class="sub" id="oWait">Waiting for the host...</span></div></div>
 <div id="net" class="hide" role="alert"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script>window.THREE||document.write('<script src="https://unpkg.com/three@0.160.0/build/three.min.js"><\/script>')</script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script>window.Peer||document.write('<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"><\/script>')</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
+<script>window.THREE||document.write('<script src="https://unpkg.com/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"><\/script>')</script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script>window.Peer||document.write('<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"><\/script>')</script>
+<!-- integrity: the browser refuses these files if they ever change. Update the hash with the version. -->
 <!-- Order matters: each file uses the ones above it. -->
 <script src="js/rules.js"></script>
 <script src="js/simulation.js"></script>

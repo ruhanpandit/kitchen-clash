@@ -11,6 +11,7 @@ const RTC = {
   },
   debug: 1,
 };
+const CODE_LENGTH = 6; // also the maxlength of #code in index.html
 const PRE = 'kitchenclash-v1-',
   Net = { peer: null, conns: new Map(), host: null, q: [], last: 0 };
 const msg = (t, ok) => {
@@ -31,9 +32,8 @@ function send(m) {
   if (Net.host && Net.host.open) Net.host.send(m);
 }
 function newCode() {
-  let s = '';
-  for (let i = 0; i < 4; i++) s += 'ABCDEFGHJKLMNPQRSTUVWXYZ'[(Math.random() * 24) | 0];
-  return s;
+  const r = crypto.getRandomValues(new Uint32Array(CODE_LENGTH));
+  return Array.from(r, (n) => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[n % 24]).join('');
 }
 function enter(mode) {
   G.mode = mode;
@@ -171,7 +171,7 @@ function joinGame() {
   const code = $('code')
     .value.toUpperCase()
     .replace(/[^A-Z]/g, '');
-  if (code.length !== 4) return msg('Enter the 4-letter kitchen code.');
+  if (code.length !== CODE_LENGTH) return msg('Enter the 6-letter kitchen code.');
   if (!window.Peer) return msg('The multiplayer library did not load. Check your internet and reload.');
   $('bJoin').disabled = true;
   msg('Knocking on the kitchen door...', 1);
