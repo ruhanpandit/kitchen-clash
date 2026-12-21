@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Burger Diner - Co-op Endless Shift</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="c"></canvas><div id="vig"></div>
+<div id="world"></div>
+<div id="hud" class="hide">
+  <div id="tix"></div>
+  <div id="bank"><div id="money">$0</div><div id="hearts"><i class="on">&#9829;</i><i class="on">&#9829;</i><i class="on">&#9829;</i></div><div id="dayl">DAY 1</div><div id="combo"></div></div>
+  <div id="ribs"></div>
+</div>
+<div id="fx"><div id="ban" class="hide"><img alt=""><div><div class="a"></div><div class="b"></div></div></div></div>
+<div id="touch" class="hide"><div id="stick"><i></i></div><button class="btn big" id="tA">USE</button><button class="btn" id="tD">DASH</button></div>
+<div id="corner"><button class="btn" id="bHelp">Help</button><button class="btn" id="bSnd" aria-label="Toggle sound">&#128266;</button><button class="btn" id="bCam" title="Rotate camera (C)">&#8635;</button></div>
+<button class="btn hide" id="quit">Quit</button>
+
+<div id="menu" class="panel">
+  <div id="logo"><img alt=""><span class="x">burger</span><span class="y">DINER</span></div>
+  <label for="nick">Nickname</label><input id="nick" maxlength="14" autocomplete="off" spellcheck="false">
+  <label>Chef hat color</label><div id="cols"></div>
+  <div class="row"><button class="btn big" id="bHost">Create Kitchen</button></div>
+  <div class="row"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Kitchen code"><button class="btn" id="bJoin">Join</button><button class="btn" id="bSolo">Solo</button></div>
+  <div id="msg" role="status"></div>
+</div>
+<div id="lobby" class="panel hide">
+  <div class="sub">KITCHEN CODE</div><div id="lcode"></div><div class="sub" id="lsub"></div>
+  <ul id="roster"></ul>
+  <button class="btn big" id="bStart">Start Shift</button>
+  <div class="sub" style="margin-top:12px">Warm up while you wait. Nothing you do in here counts.</div>
+</div>
+<div id="help" class="panel hide">
+  <h2>How to run the diner</h2>
+  <p><kbd>WASD</kbd> / arrows move &nbsp; <kbd>E</kbd> or <kbd>Space</kbd> use (hold to chop, wash, spray) &nbsp; <kbd>Shift</kbd> dash &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>M</kbd> mute</p>
+  <ul>
+  <li><b>Cook:</b> put a raw patty in a skillet on a burner. When the ring is full, touch it with a plate, or pick up the whole pan. Leave it too long and it catches fire.</li>
+  <li><b>Chop:</b> put lettuce, tomato, onion or potato on a board and hold use.</li>
+  <li><b>Fries:</b> chopped potato goes in a fryer basket.</li>
+  <li><b>Plate:</b> take a clean plate and add exactly what the ticket shows. You can bring the plate to the food or the food to the plate.</li>
+  <li><b>Serve:</b> drop the plate on the glowing belt. Serves in a row raise your tip multiplier. A wrong plate resets it.</li>
+  <li><b>Wash:</b> dirty plates come back beside the belt. Carry them to the sink and hold use.</li>
+  <li><b>Fire:</b> hold use with the extinguisher, or grab a burning pan and dump it in the green bin.</li>
+  <li>Lose a heart each time a ticket runs out. Three and the shift is over.</li></ul>
+  <div class="row"><button class="btn" id="bHelpX">Got it</button></div>
+</div>
+<div id="over" class="panel hide"><h2>SHIFT OVER!</h2><div class="big3"></div><div id="res"></div><div class="row"><button class="btn big" id="bAgain">Play Again</button><span class="sub" id="oWait">Waiting for the host...</span></div></div>
+<div id="net" class="hide" role="alert"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://unpkg.com/three@0.160.0/build/three.min.js"><\/script>')</script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>window.Peer||document.write('<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"><\/script>')</script>
+<!-- Order matters: each file uses the ones above it. -->
+<script src="js/rules.js"></script>
+<script src="js/simulation.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/food.js"></script>
+<script src="js/diner.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/render.js"></script>
+<script src="js/input.js"></script>
+<script src="js/network.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
