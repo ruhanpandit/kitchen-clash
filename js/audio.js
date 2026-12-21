@@ -22,8 +22,6 @@ const Snd = {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.siz = this.loop('highpass', 3800, 0.5);
     this.fry = this.loop('bandpass', 520, 1.2);
-    this.wat = this.loop('bandpass', 1500, 0.7);
-    this.spr = this.loop('bandpass', 2600, 0.4);
     this.nt = c.currentTime + 0.1;
     this.beat = 0;
   },
@@ -81,10 +79,6 @@ const Snd = {
     s.start(t, Math.random());
     s.stop(t + d);
   },
-  chop() {
-    this.hiss(0.05, 2300, 0.5, 'bandpass', 0, 1.5);
-    this.tone(190, 0.07, 'triangle', 0.4, 0, 90);
-  },
   ding() {
     for (const [f, v] of [
       [2093, 0.28],
@@ -100,10 +94,6 @@ const Snd = {
       this.tone(f * (1 + (m - 1) * 0.06), 0.16, 'square', 0.07, 0.12 + i * 0.055),
     );
     this.hiss(0.18, 7000, 0.12, 'highpass', 0.1);
-  },
-  splash() {
-    this.hiss(0.4, 900, 0.5, 'bandpass', 0, 0.8, 2600);
-    this.tone(420, 0.13, 'sine', 0.15, 0.05, 900);
   },
   jingle(n, ty = 'triangle', v = 0.2, s = 0.11) {
     n.forEach((f, i) => f && this.tone(f, s * 2.4, ty, v, i * s));
@@ -125,16 +115,18 @@ const Snd = {
       case 'sear':
         this.hiss(0.8, 5200, 0.4, 'highpass');
         break;
-      case 'done':
+      case 'built':
         this.jingle([880, 1320], 'sine', 0.18, 0.06);
         break;
       case 'cooked':
         this.jingle([1175, 1175, 1568], 'sine', 0.2, 0.09);
         break;
-      case 'splash':
-      case 'washed':
-        this.splash();
-        if (e[0] === 'washed') this.tone(1760, 0.25, 'sine', 0.14, 0.2);
+      case 'pour':
+        this.hiss(0.7, 700, 0.35, 'bandpass', 0, 1.5, 2400);
+        this.tone(260, 0.6, 'sine', 0.12, 0.05, 620);
+        break;
+      case 'part':
+        this.jingle([1319, 1760], 'sine', 0.2, 0.07);
         break;
       case 'serve':
         this.ding();
@@ -153,9 +145,6 @@ const Snd = {
       case 'burn':
         this.hiss(0.7, 500, 0.7, 'lowpass', 0, 1, 120);
         break;
-      case 'out':
-        this.hiss(0.9, 3500, 0.3, 'highpass');
-        break;
       case 'trash':
         this.tone(110, 0.18, 'triangle', 0.4, 0, 60);
         this.hiss(0.12, 900, 0.25);
@@ -167,11 +156,10 @@ const Snd = {
       case 'dash':
         this.hiss(0.2, 700, 0.3, 'bandpass', 0, 1, 2400);
         break;
-      case 'dirty':
-        this.tone(1500, 0.07, 'triangle', 0.14);
-        this.tone(1240, 0.09, 'triangle', 0.14, 0.07);
+      case 'count':
+        this.tone(e[1] === 1 ? 880 : 660, 0.22, 'triangle', 0.3);
         break;
-      case 'day':
+      case 'round':
         this.jingle([523, 659, 784, 1047, 0, 784, 1047], 'triangle', 0.24, 0.1);
         break;
       case 'clear':
@@ -195,8 +183,6 @@ const Snd = {
       s = (g, v) => g.gain.setTargetAtTime(v, t, 0.08);
     s(this.siz, o.cook ? (0.05 + 0.035 * o.cook) * (0.75 + Math.random() * 0.5) : 0);
     s(this.fry, o.fry ? 0.2 + 0.1 * o.fry * Math.random() : 0);
-    s(this.wat, o.wash ? 0.13 + Math.random() * 0.09 : 0);
-    s(this.spr, o.spray ? 0.3 : 0);
     if (o.fry && Math.random() < 0.22)
       this.tone(180 + Math.random() * 340, 0.05, 'sine', 0.09, 0, 500 + Math.random() * 300);
     if (o.fire && t > (this.al || 0)) {

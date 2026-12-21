@@ -33,25 +33,25 @@ function tick(now) {
       }
       const q = ++G.seq;
       G.hist[q % 256] = { q, x: G.b.x, z: G.b.z };
-      const s = inp.x + ',' + inp.z + ',' + inp.e;
+      const s = inp.x + ',' + inp.z;
       if (s !== sentS || ++sinceSend >= 3) {
         sentS = s;
         sinceSend = 0;
-        send({ t: 'i', q, x: inp.x, z: inp.z, e: inp.e });
+        send({ t: 'i', q, x: inp.x, z: inp.z });
       }
     } else {
       const p = G.my && G.sim.pl.get(G.my);
       if (p) {
         p.inp.x = inp.x;
         p.inp.z = inp.z;
-        p.inp.e = inp.e;
       }
       if (G.sim.ph !== 'over') G.sim.step();
     }
   }
   if (G.mode !== 'client') {
     const ev = G.sim.ev.splice(0);
-    G.view = G.sim.snap();
+    const base = G.sim.snap();
+    G.view = G.sim.snapFor(G.my, base);
     if (ev.length) {
       if (G.mode === 'host') events(ev);
       if (Net.conns.size) Net.q.push(...ev);
@@ -59,14 +59,14 @@ function tick(now) {
     netAcc += dt;
     if (Net.conns.size && netAcc >= 0.045) {
       netAcc = 0;
-      const m = { t: 's', v: G.view, e: Net.q };
+      const e = Net.q;
       Net.q = [];
-      for (const c of [...Net.conns.values()]) {
+      for (const [id, c] of [...Net.conns]) {
         if (now - c.seen > 12000) {
           c.drop();
           continue;
         }
-        if (c.open) c.send(m);
+        if (c.open) c.send({ t: 's', v: G.sim.snapFor(id, base), e });
       }
     }
   } else {
@@ -152,9 +152,9 @@ function screens(v) {
       b = $('over').querySelector('.big3');
     b.textContent = '';
     for (const [n, t] of [
-      [q.day, 'Days Survived'],
-      ['$' + q.money, 'Total Tips'],
-      [q.served, 'Dishes Served'],
+      [q.round, 'Round Reached'],
+      ['$' + q.money, 'Team Money'],
+      [q.served, 'Customers Served'],
       [q.best, 'Best Combo'],
     ]) {
       const d = document.createElement('div'),
@@ -169,13 +169,16 @@ function screens(v) {
       const d = document.createElement('div');
       d.style.borderColor = p.color;
       const a = document.createElement('b'),
-        t = document.createElement('em');
+        t = document.createElement('em'),
+        c = document.createElement('strong');
+      c.textContent = '$' + p.st.money + (q.money ? ` (${Math.round((p.st.money / q.money) * 100)}%)` : '');
       a.textContent = p.name;
       t.textContent = p.title;
       d.append(
         a,
+        c,
         t,
-        `${p.st.serve} served \u00B7 ${p.st.chop} chopped \u00B7 ${p.st.wash} washed \u00B7 ${p.st.burn} burned`,
+        `${p.st.serve} served \u00B7 ${p.st.cook} grilled \u00B7 ${p.st.fry} fried \u00B7 ${p.st.burn} burned`,
       );
       r.append(d);
     }

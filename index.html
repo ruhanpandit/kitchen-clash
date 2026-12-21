@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Burger Diner - Co-op Endless Shift</title>
+<title>Chef Showdown</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -12,21 +12,22 @@
 <div id="world"></div>
 <div id="hud" class="hide">
   <div id="tix"></div>
-  <div id="bank"><div id="money">$0</div><div id="hearts"><i class="on">&#9829;</i><i class="on">&#9829;</i><i class="on">&#9829;</i></div><div id="dayl">DAY 1</div><div id="combo"></div></div>
+  <div id="bank"><div id="money">$0</div><div id="hearts"><i class="on">&#9829;</i><i class="on">&#9829;</i><i class="on">&#9829;</i></div><div id="lost"></div><div id="dayl">ROUND 1</div><div id="wave"></div><div id="combo"></div></div>
   <div id="ribs"></div>
 </div>
-<div id="fx"><div id="ban" class="hide"><img alt=""><div><div class="a"></div><div class="b"></div></div></div></div>
+<div id="fx"><div id="count" class="hide"></div><div id="ban" class="hide"><img alt=""><div><div class="a"></div><div class="b"></div></div></div></div>
 <div id="touch" class="hide"><div id="stick"><i></i></div><button class="btn big" id="tA">USE</button><button class="btn" id="tD">DASH</button></div>
 <div id="corner"><button class="btn" id="bHelp">Help</button><button class="btn" id="bSnd" aria-label="Toggle sound">&#128266;</button><button class="btn" id="bCam" title="Rotate camera (C)">&#8635;</button></div>
 <button class="btn hide" id="quit">Quit</button>
 
 <div id="menu" class="panel">
-  <div id="logo"><img alt=""><span class="x">burger</span><span class="y">DINER</span></div>
+  <div id="logo"><img alt=""><span class="x">chef</span><span class="y">SHOWDOWN</span></div>
   <label for="nick">Nickname</label><input id="nick" maxlength="14" autocomplete="off" spellcheck="false">
   <label>Chef hat color</label><div id="cols"></div>
   <div class="row"><button class="btn big" id="bHost">Create Kitchen</button></div>
   <div class="row"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Kitchen code"><button class="btn" id="bJoin">Join</button><button class="btn" id="bSolo">Solo</button></div>
   <div id="msg" role="status"></div>
+  <div class="sub">Fan-made tribute, not affiliated with Mojiworks</div>
 </div>
 <div id="lobby" class="panel hide">
   <div class="sub">KITCHEN CODE</div><div id="lcode"></div><div class="sub" id="lsub"></div>
@@ -35,17 +36,17 @@
   <div class="sub" style="margin-top:12px">Warm up while you wait. Nothing you do in here counts.</div>
 </div>
 <div id="help" class="panel hide">
-  <h2>How to run the diner</h2>
-  <p><kbd>WASD</kbd> / arrows move &nbsp; <kbd>E</kbd> or <kbd>Space</kbd> use (hold to chop, wash, spray) &nbsp; <kbd>Shift</kbd> dash &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>M</kbd> mute</p>
+  <h2>How to play Chef Showdown</h2>
+  <p><kbd>WASD</kbd> / arrows move &nbsp; <kbd>E</kbd> or <kbd>Space</kbd> use &nbsp; <kbd>Shift</kbd> dash &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>M</kbd> mute</p>
   <ul>
-  <li><b>Cook:</b> put a raw patty in a skillet on a burner. When the ring is full, touch it with a plate, or pick up the whole pan. Leave it too long and it catches fire.</li>
-  <li><b>Chop:</b> put lettuce, tomato, onion or potato on a board and hold use.</li>
-  <li><b>Fries:</b> chopped potato goes in a fryer basket.</li>
-  <li><b>Plate:</b> take a clean plate and add exactly what the ticket shows. You can bring the plate to the food or the food to the plate.</li>
-  <li><b>Serve:</b> drop the plate on the glowing belt. Serves in a row raise your tip multiplier. A wrong plate resets it.</li>
-  <li><b>Wash:</b> dirty plates come back beside the belt. Carry them to the sink and hold use.</li>
-  <li><b>Fire:</b> hold use with the extinguisher, or grab a burning pan and dump it in the green bin.</li>
-  <li>Lose a heart each time a ticket runs out. Three and the shift is over.</li></ul>
+  <li><b>Burger:</b> put a raw patty on a grill. When it shows a check, pick it up and take it to the buns.</li>
+  <li><b>Fries:</b> use an empty fryer to start a batch, then grab them when they are done.</li>
+  <li><b>Salad:</b> ready to go, take as many as you like.</li>
+  <li><b>Soda:</b> ready to go, but the machine needs 10 seconds to pour the next one.</li>
+  <li><b>Serve:</b> bring items to the glowing belt one at a time. Each one is checked off the ticket, and you earn the money for what you serve.</li>
+  <li><b>Storage:</b> the two yellow trays at the front are yours. Everyone uses the same trays, but you only see your own items.</li>
+  <li><b>Fire:</b> food left cooking too long catches fire. Grab it with empty hands to put the fire out, then throw it in the green bin.</li>
+  <li><b>Waves:</b> customers come in groups that get bigger and less patient every round. Lose 3 customers and the game is over.</li></ul>
   <div class="row"><button class="btn" id="bHelpX">Got it</button></div>
 </div>
 <div id="over" class="panel hide"><h2>SHIFT OVER!</h2><div class="big3"></div><div id="res"></div><div class="row"><button class="btn big" id="bAgain">Play Again</button><span class="sub" id="oWait">Waiting for the host...</span></div></div>

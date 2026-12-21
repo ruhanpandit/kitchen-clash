@@ -1,63 +1,83 @@
-// Kitchen map, recipes, movement and collision. Used by both host and friends.
+// Kitchen map, recipes, difficulty, movement and collision. Used by both host and friends.
 'use strict';
 
-const MAP = [
-  '#ccccVVVDccc#',
-  'L...........F',
-  'B...........F',
-  'G...ccccc...c',
-  'G...bcccb...K',
-  'G...........P',
-  'M...........c',
-  '#cTtohcpccEc#',
-];
-const W = 13,
-  H = 8,
-  OX = 6,
-  OZ = 3.5;
-const CRATE = { L: 'lettuce', B: 'bun', M: 'patty', t: 'tomato', o: 'onion', h: 'cheese', p: 'potato' };
-const CHOP = { lettuce: 1, tomato: 1, onion: 1, potato: 1 };
-const LIMIT = { bun: 1, patty_c: 2, cheese: 2, lettuce_c: 1, tomato_c: 1, onion_c: 1, fries: 1 };
+/* A salad  B buns  M raw patties  G grill  F fryer  S soda  E extinguisher (decoration)
+   T trash  V serving belt  s private storage  c plain counter  # corner  . floor */
+const MAP = ['#AVVVc#', 'B.....F', 'G.....F', 'G.....S', 'M.....E', '#ccssT#'];
+const W = MAP[0].length,
+  H = MAP.length,
+  OX = (W - 1) / 2,
+  OZ = (H - 1) / 2;
+const BINS = { A: 'salad', B: 'bun', M: 'patty' }; // endless supplies
 const COLORS = ['#ff4d5e', '#ff9a2e', '#ffd43b', '#3ecf6b', '#28c3d4', '#4a7dff', '#a45cff', '#ff6fb7'];
 const RECIPES = [
-  // name, contents, first day, price, weight
-  ['Hamburger', ['bun', 'patty_c'], 1, 5, 3],
-  ['Cheeseburger', ['bun', 'patty_c', 'cheese'], 1, 7, 4],
-  ['Lettuce Burger', ['bun', 'patty_c', 'lettuce_c'], 1, 7, 3],
-  ['Golden Fries', ['fries'], 2, 5, 2],
-  ['Classic', ['bun', 'patty_c', 'cheese', 'lettuce_c', 'tomato_c'], 3, 12, 4],
-  ['Cheeseburger + Fries', ['bun', 'patty_c', 'cheese', 'fries'], 3, 13, 3],
-  ['Onion Smash', ['bun', 'patty_c', 'onion_c', 'cheese'], 4, 10, 3],
-  ['Double Cheese', ['bun', 'patty_c', 'cheese', 'patty_c', 'cheese'], 4, 14, 4],
-  ['Double + Fries', ['bun', 'patty_c', 'cheese', 'patty_c', 'cheese', 'fries'], 5, 19, 4],
-  ['Deluxe', ['bun', 'patty_c', 'cheese', 'lettuce_c', 'tomato_c', 'onion_c'], 5, 16, 4],
-  ['Deluxe + Fries', ['bun', 'patty_c', 'cheese', 'lettuce_c', 'tomato_c', 'onion_c', 'fries'], 6, 22, 4],
-  [
-    'The Skyscraper',
-    ['bun', 'patty_c', 'cheese', 'patty_c', 'cheese', 'lettuce_c', 'tomato_c', 'onion_c', 'fries'],
-    8,
-    30,
-    3,
-  ],
+  // name, items, first round, weight
+  ['Burger', ['burger'], 1, 4],
+  ['Salad', ['salad'], 1, 1],
+  ['Soda', ['soda'], 1, 1],
+  ['Fries', ['fries'], 2, 2],
+  ['Burger + Soda', ['burger', 'soda'], 3, 3],
+  ['Salad + Soda', ['salad', 'soda'], 4, 2],
+  ['Burger + Fries', ['burger', 'fries'], 5, 4],
+  ['Burger + Salad', ['burger', 'salad'], 6, 3],
+  ['Burger Combo', ['burger', 'fries', 'soda'], 8, 4],
+  ['Double Order', ['burger', 'burger'], 10, 3],
+  ['Date Night', ['burger', 'burger', 'fries'], 13, 3],
+  ['Big Combo', ['burger', 'fries', 'salad', 'soda'], 16, 3],
+  ['Family Feast', ['burger', 'burger', 'fries', 'fries', 'soda'], 24, 1.5],
+  ['Party Platter', ['burger', 'burger', 'burger', 'fries', 'fries', 'salad'], 34, 1],
 ];
-const key = (c) => c.slice().sort().join();
-const TILES = [],
-  GRID = [];
+const PRICE = { burger: 6, fries: 4, salad: 3, soda: 3 };
+
+/* ---- Difficulty. Everything that makes a round harder is here. ---- */
+const LAST_ROUND = 50; // its waves never stop, so nobody gets past it
+const BREATHER = 8; // quiet seconds between waves, and between rounds
+const MAX_LOST = 3; // lost customers before the game ends
+const TEAM = {
+  // by number of players: how big waves are, and how much longer customers wait
+  1: { size: 0.58, wait: 1.25 },
+  2: { size: 0.8, wait: 1.1 },
+  3: { size: 1.25, wait: 1 },
+  4: { size: 1.5, wait: 1 },
+};
+function roundPlan(round, players, wave = 0) {
+  const team = TEAM[clamp(players, 1, 4)];
+  const final = round >= LAST_ROUND;
+  let wait = 21 + 39 * Math.exp(-(round - 1) / 15); // seconds of patience, before extra per item
+  let perItem = 5 + 5 * Math.exp(-(round - 1) / 20);
+  if (round > 34) {
+    // from here on, even great teams start to crack; 45+ is meant to finish them off
+    const squeeze =
+      Math.pow(0.895, round - 34) *
+      Math.pow(0.88, Math.max(0, round - 44)) *
+      (final ? Math.pow(0.9, wave) : 1);
+    wait *= squeeze;
+    perItem *= squeeze;
+  }
+  return {
+    waves: final ? Infinity : Math.min(2 + Math.floor(round / 6), 6),
+    size: Math.max(
+      1,
+      Math.round((1 + Math.min(round, 20) * 0.15 + Math.max(0, round - 20) * 0.025) * team.size),
+    ), // customers per wave
+    patience: (items) => (wait + perItem * items) * team.wait,
+    burn: Math.max(6, 12 - round * 0.15), // seconds before finished food catches fire
+  };
+}
+const TILES = [];
 MAP.forEach((r, z) =>
   [...r].forEach((k, x) => {
     if (k !== '.') {
       const T = { i: TILES.length, k, x: x - OX, z: z - OZ };
-      GRID[z * W + x] = T;
+      if (k === 's') T.slot = TILES.filter((q) => q.k === 's').length;
       TILES.push(T);
     }
   }),
 );
-const isl = (T) => Math.abs(T.x) <= 2 && (T.z === -0.5 || T.z === 0.5);
 const R = 0.33,
   SPEED = 4.7,
   DT = 1 / 60,
   clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const canAdd = (c, k) => LIMIT[k] && c.filter((q) => q === k).length < LIMIT[k];
 function boxDist(T, x, z) {
   return Math.hypot(Math.max(Math.abs(x - T.x) - 0.5, 0), Math.max(Math.abs(z - T.z) - 0.5, 0));
 }
@@ -67,7 +87,7 @@ function findTarget(b) {
   let best = -1,
     bd = 0.95;
   for (const T of TILES) {
-    if (T.k === '#' || boxDist(T, b.x, b.z) > 0.68) continue;
+    if ('#cE'.includes(T.k) || boxDist(T, b.x, b.z) > 0.68) continue;
     const d = Math.hypot(px - T.x, pz - T.z);
     if (d < bd) {
       bd = d;
@@ -118,8 +138,8 @@ function collide(b) {
       } else if (Math.abs(dx) > Math.abs(dz)) b.x = T.x + Math.sign(dx) * (0.5 + R);
       else b.z = T.z + Math.sign(dz || 1) * (0.5 + R);
     }
-  b.x = clamp(b.x, -5.5 + R, 5.5 - R);
-  b.z = clamp(b.z, -3 + R, 3 - R);
+  b.x = clamp(b.x, 1 - W / 2 + R, W / 2 - 1 - R);
+  b.z = clamp(b.z, 1 - H / 2 + R, H / 2 - 1 - R);
 }
 function dash(b, x, z) {
   if (b.cd > 0) return false;

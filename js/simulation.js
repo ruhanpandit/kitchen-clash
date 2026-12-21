@@ -1,5 +1,12 @@
-// The host's authoritative game: cooking, orders, fire, days, scoring.
+// The host's authoritative game: cooking, orders, storage, fire, rounds, scoring.
 'use strict';
+
+const COOK_TIME = { G: 7, F: 6 }; // seconds on the grill / in the fryer
+const SODA_COOLDOWN = 10; // seconds between sodas
+const STORAGE_SLOTS = 2; // private spaces per player
+const FOOD_READY = ['burger', 'fries', 'salad', 'soda'];
+/* A bun and a cooked patty make a burger, whichever one you picked up first. */
+const makesBurger = (a, b) => (a === 'bun' && b === 'patty_c') || (a === 'patty_c' && b === 'bun');
 
 class Sim {
   constructor() {
@@ -9,45 +16,37 @@ class Sim {
     this.reset();
   }
   reset() {
-    this.tl = TILES.map((T) => ({
-      it: T.k === 'G' ? { k: 'pan', c: null, p: 0 } : T.k === 'E' ? { k: 'ext' } : null,
-      n: T.k === 'P' ? 4 : 0,
-      p: 0,
-      fire: 0,
-      ft: 0,
-    }));
+    // it: item on the tile, p: cooking progress or soda cooldown. Burnt food on a tile is on fire.
+    this.tl = TILES.map(() => ({ it: null, p: 0 }));
     this.od = [];
     this.oid = 1;
-    this.dq = [];
     this.money = 0;
     this.strikes = 0;
-    this.day = 1;
+    this.round = 1;
+    this.wave = 0;
+    this.queue = 0; // customers of this wave still walking in
+    this.gone = []; // players who left, so their earnings still count
     this.served = 0;
     this.combo = 0;
     this.best = 0;
     this.tm = 0;
     this.res = null;
-    this.haz = 0;
     let i = 0;
-    for (const p of this.pl.values()) {
-      this.place(p, i++);
-      p.hold = null;
-      p.st = this.stats();
-    }
+    for (const p of this.pl.values()) this.setup(p, i++);
   }
-  stats() {
-    return { chop: 0, cook: 0, serve: 0, wash: 0, burn: 0, fire: 0, bump: 0 };
-  }
-  place(p, i) {
-    p.x = [-3.5, 3.5, -3.5, 3.5][i % 4];
-    p.z = [-2, -2, 2, 2][i % 4];
+  setup(p, i) {
+    p.x = [-1.2, 1.2, -1.2, 1.2][i % 4];
+    p.z = [-0.7, -0.7, 0.9, 0.9][i % 4];
     p.vx = p.vz = p.kx = p.kz = 0;
     p.f = 0;
     p.cd = 0;
+    p.hold = null;
+    p.sto = Array(STORAGE_SLOTS).fill(null);
+    p.st = { money: 0, cook: 0, fry: 0, grab: 0, serve: 0, burn: 0, bump: 0 };
   }
   add(id, name, color) {
-    const p = { id, name, color, inp: { x: 0, z: 0, e: 0 }, ack: 0, hold: null, work: 0, st: this.stats() };
-    this.place(p, this.pl.size);
+    const p = { id, name, color, inp: { x: 0, z: 0 }, ack: 0 };
+    this.setup(p, this.pl.size);
     this.pl.set(id, p);
     this.ev.push(['join', name]);
     return p;
@@ -56,587 +55,316 @@ class Sim {
     const p = this.pl.get(id);
     if (!p) return;
     this.pl.delete(id);
-    const h = p.hold;
+    if (this.ph !== 'lobby' && p.st.money) this.gone.push(p);
     this.ev.push(['leave', p.name]);
-    if (!h) return; // return anything reusable to the kitchen
-    if (h.k === 'dirty') this.tl[TILES.find((T) => T.k === 'D').i].n += h.n;
-    else if (h.k === 'plate') this.tl[TILES.find((T) => T.k === 'P').i].n++;
-    else if (h.k === 'pan' || h.k === 'ext') {
-      delete h.fire;
-      const free = (k) => TILES.find((T) => T.k === k && !this.tl[T.i].it && !this.tl[T.i].fire);
-      const T = (h.k === 'pan' && free('G')) || (h.k === 'ext' && free('E')) || free('c');
-      if (T) this.tl[T.i].it = h;
-    }
   }
+
+  /* ---- rounds, waves and orders ---- */
   start() {
     this.reset();
-    this.ph = 'prep';
-    this.tm = 4;
-    this.beginDay();
+    this.ph = 'break';
+    this.tm = 3; // straight into the 3-2-1
   }
-  beginDay() {
-    const n = this.pl.size || 1,
-      d = this.day;
-    this.left = 3 + d + n;
-    if (this.left > 22) this.left = 22;
+  /* Seconds left of the breather, or 0 when there is none. */
+  untilNext() {
+    if (this.ph === 'break') return this.tm;
+    const quiet = this.ph === 'play' && this.wave > 0 && !this.od.length && !this.queue;
+    return quiet ? Math.max(0, this.next) : 0;
+  }
+  plan() {
+    return roundPlan(this.round, this.pl.size || 1, this.wave);
+  }
+  beginRound() {
+    if (this.wave) this.round++; // wave is 0 only before the very first round
+    this.wave = 0;
+    this.queue = 0;
     this.next = 0;
-    this.haz = d >= 4 ? 18 + Math.random() * 30 : 0;
-    this.ev.push(['day', d]);
+    this.ev.push(['round', this.round]);
   }
-  burnTime() {
-    return Math.max(6, 11.5 - this.day * 0.5);
+  beginWave() {
+    const plan = this.plan();
+    this.wave++;
+    this.queue += plan.size;
+    this.next = BREATHER;
+    this.arrive = 0;
+    if (plan.waves > 1) this.ev.push(['wave', this.wave]);
   }
   spawn() {
-    const d = this.day,
-      pool = RECIPES.map((r, i) => [
-        i,
-        r[2] > d ? 0 : r[4] * (1 + Math.max(0, (r[2] - 1) * Math.min(d, 12) * 0.05)),
-      ]).filter((a) => a[1] > 0);
+    // bigger orders unlock over time and gradually become the usual ones
+    const pool = RECIPES.map((q, i) => [
+      i,
+      q[2] > this.round ? 0 : q[3] * (1 + ((q[1].length - 1) * Math.min(this.round, 20)) / 10),
+    ]);
     let s = Math.random() * pool.reduce((a, b) => a + b[1], 0),
       r = 0;
     for (const [i, w] of pool) {
       s -= w;
-      if (s <= 0) {
+      if (w && s <= 0) {
         r = i;
         break;
       }
     }
-    const n = this.pl.size || 1,
-      T = Math.max(34, 88 - d * 4 + RECIPES[r][1].length * 5) * (n === 1 ? 1.3 : n === 2 ? 1.1 : 1);
-    const o = { id: this.oid++, r, t: T, T };
+    const items = RECIPES[r][1],
+      T = this.plan().patience(items.length);
+    const o = { id: this.oid++, r, t: T, T, got: items.map(() => 0), by: [] };
     this.od.push(o);
-    this.left--;
+    this.queue--;
     this.ev.push(['order', o.id]);
-    this.next = Math.max(5.5, (23 - d * 1.4) * [1.35, 1, 0.8, 0.68][Math.min(n, 4) - 1]);
-  }
-  deny(p) {
-    this.ev.push(['deny', p.id]);
-  }
-  put(p) {
-    this.ev.push(['put', p.x, p.z]);
-  }
-  pick(p) {
-    this.ev.push(['pick', p.x, p.z]);
-  }
-  fireAhead(p) {
-    let r = null,
-      b = 2.7;
-    TILES.forEach((T) => {
-      const t = this.tl[T.i];
-      if (!t.fire) return;
-      const dx = T.x - p.x,
-        dz = T.z - p.z,
-        d = Math.hypot(dx, dz);
-      if (d < b && (dx * Math.sin(p.f) + dz * Math.cos(p.f)) / d > 0.6) {
-        b = d;
-        r = T;
-      }
-    });
-    return r;
-  }
-  /* Move food between a plate/pan and another item. Returns 1 if b's food was consumed. */
-  merge(pl, b) {
-    // pl is a plate, b is source item
-    if (b.k === 'pan') {
-      if (b.c === 'patty_c' && canAdd(pl.c, 'patty_c')) {
-        pl.c.push('patty_c');
-        b.c = null;
-        b.p = 0;
-        return 2;
-      }
-      return 0;
-    }
-    if (canAdd(pl.c, b.k)) {
-      pl.c.push(b.k);
-      return 1;
-    }
-    return 0;
-  }
-  press(p, ti) {
-    const h = p.hold,
-      T = TILES[ti],
-      t = T && this.tl[ti];
-    if (h && h.k === 'ext') {
-      if (this.fireAhead(p)) return;
-      if (T && !t.it && !t.fire && (T.k === 'c' || T.k === 'E')) {
-        t.it = h;
-        p.hold = null;
-        this.put(p);
-      }
-      return;
-    }
-    if (!T || T.k === '#') return;
-    if (boxDist(T, p.x, p.z) > 1.5) return; // reject far-away targets from clients
-    if (t.fire) {
-      if (!h && t.it && t.it.k === 'pan') {
-        p.hold = t.it;
-        p.hold.fire = 1;
-        t.it = null;
-        t.fire = 0;
-        this.pick(p);
-      } else this.deny(p);
-      return;
-    }
-    const k = T.k,
-      g = CRATE[k];
-    if (g) {
-      if (!h) {
-        p.hold = { k: g };
-        return this.pick(p);
-      }
-      if (h.k === 'plate' && canAdd(h.c, g)) {
-        h.c.push(g);
-        return this.put(p);
-      }
-      if (h.k === 'pan' && !h.c && g === 'patty') {
-        h.c = g;
-        h.p = 0;
-        return this.put(p);
-      }
-      if (h.k === g) {
-        p.hold = null;
-        return this.put(p);
-      }
-      return this.deny(p);
-    }
-    switch (k) {
-      case 'T':
-        if (!h || h.k === 'dirty') return this.deny(p);
-        if (h.k === 'plate') {
-          if (!h.c.length) return this.deny(p);
-          h.c = [];
-        } else if (h.k === 'pan') {
-          if (!h.c && !h.fire) return this.deny(p);
-          if (h.fire) p.st.fire++;
-          h.c = null;
-          h.p = 0;
-          delete h.fire;
-        } else p.hold = null;
-        return void this.ev.push(['trash', T.x, T.z]);
-      case 'D':
-        if (!h && t.n) {
-          p.hold = { k: 'dirty', n: t.n };
-          t.n = 0;
-          return this.pick(p);
-        }
-        if (h && h.k === 'dirty') {
-          h.n += t.n;
-          t.n = 0;
-          return this.pick(p);
-        }
-        return this.deny(p);
-      case 'K':
-        if (h && h.k === 'dirty') {
-          t.n += h.n;
-          p.hold = null;
-          this.ev.push(['splash', T.x, T.z]);
-          return;
-        }
-        if (h || !t.n) this.deny(p);
-        return;
-      case 'P':
-        if (!h) {
-          if (t.n) {
-            t.n--;
-            p.hold = { k: 'plate', c: [] };
-            return this.pick(p);
-          }
-          return this.deny(p);
-        }
-        if (h.k === 'plate' && !h.c.length) {
-          t.n++;
-          p.hold = null;
-          return this.put(p);
-        }
-        if (t.n) {
-          const q = { k: 'plate', c: [] },
-            m = this.merge(q, h);
-          if (m === 1) {
-            t.n--;
-            p.hold = q;
-            return this.put(p);
-          }
-        }
-        return this.deny(p);
-      case 'V':
-        if (!h || h.k !== 'plate' || !h.c.length) return this.deny(p);
-        return this.serve(p, h, T);
-      case 'G':
-        if (!t.it) {
-          if (h && h.k === 'pan') {
-            t.it = h;
-            p.hold = null;
-            if (h.fire) {
-              t.fire = 1;
-              t.ft = 0;
-              delete h.fire;
-            }
-            return this.put(p);
-          }
-          return this.deny(p);
-        }
-        if (!h) {
-          if (t.it.c) {
-            p.hold = t.it;
-            t.it = null;
-            return this.pick(p);
-          }
-          return this.deny(p);
-        }
-        if (h.k === 'patty' && !t.it.c) {
-          t.it.c = 'patty';
-          t.it.p = 0;
-          p.hold = null;
-          p.st.cook++;
-          return void this.ev.push(['sear', T.x, T.z]);
-        }
-        if (h.k === 'plate' && this.merge(h, t.it)) return this.pick(p);
-        return this.deny(p);
-      case 'F':
-        if (!t.it) {
-          if (h && h.k === 'potato_c') {
-            t.it = h;
-            t.p = 0;
-            p.hold = null;
-            p.st.cook++;
-            return void this.ev.push(['sear', T.x, T.z]);
-          }
-          return this.deny(p);
-        }
-        if (t.it.k === 'potato_c') return this.deny(p);
-        if (!h) {
-          p.hold = t.it;
-          t.it = null;
-          t.p = 0;
-          return this.pick(p);
-        }
-        if (h.k === 'plate' && this.merge(h, t.it)) {
-          t.it = null;
-          t.p = 0;
-          return this.pick(p);
-        }
-        return this.deny(p);
-      case 'b':
-        if (!t.it) {
-          if (h && (CHOP[h.k] || /^(lettuce|tomato|onion|potato)_c$/.test(h.k))) {
-            t.it = h;
-            t.p = 0;
-            p.hold = null;
-            return this.put(p);
-          }
-          return this.deny(p);
-        }
-        if (CHOP[t.it.k]) {
-          if (h) this.deny(p);
-          return;
-        } // hold to chop
-        if (!h) {
-          p.hold = t.it;
-          t.it = null;
-          return this.pick(p);
-        }
-        if (h.k === 'plate' && this.merge(h, t.it)) {
-          t.it = null;
-          return this.pick(p);
-        }
-        return this.deny(p);
-      default: // plain counter
-        if (!t.it) {
-          if (!h) return;
-          t.it = h;
-          p.hold = null;
-          if (h.fire) {
-            t.fire = 1;
-            t.ft = 0;
-            delete h.fire;
-          }
-          return this.put(p);
-        }
-        if (!h) {
-          p.hold = t.it;
-          t.it = null;
-          return this.pick(p);
-        }
-        if (t.it.k === 'plate') {
-          const m = this.merge(t.it, h);
-          if (m) {
-            if (m === 1) p.hold = null;
-            return this.put(p);
-          }
-        }
-        if (h.k === 'plate') {
-          const m = this.merge(h, t.it);
-          if (m) {
-            if (m === 1) t.it = null;
-            return this.pick(p);
-          }
-        }
-        if (t.it.k === 'pan' && !t.it.c && h.k === 'patty') {
-          t.it.c = 'patty';
-          t.it.p = 0;
-          p.hold = null;
-          return this.put(p);
-        }
-        if (h.k === 'pan' && !h.c && t.it.k === 'patty') {
-          h.c = 'patty';
-          h.p = 0;
-          t.it = null;
-          return this.put(p);
-        }
-        if (h.k === 'dirty' && t.it.k === 'dirty') {
-          t.it.n += h.n;
-          p.hold = null;
-          return this.put(p);
-        }
-        return this.deny(p);
-    }
-  }
-  serve(p, h, T) {
-    if (this.ph === 'lobby') {
-      p.hold = null;
-      this.dq.push(2);
-      this.ev.push(['serve', T.x, T.z, 0, 0, p.id, 1]);
-      return;
-    }
-    const s = key(h.c),
-      o = this.od.filter((o) => key(RECIPES[o.r][1]) === s).sort((a, b) => a.t - b.t)[0];
-    if (!o) {
-      this.combo = 0;
-      this.ev.push(['wrong', T.x, T.z]);
-      return;
-    }
-    this.od.splice(this.od.indexOf(o), 1);
-    p.hold = null;
-    p.st.serve++;
-    this.served++;
-    this.combo++;
-    this.best = Math.max(this.best, this.combo);
-    const m = this.mult(),
-      pay = Math.round(RECIPES[o.r][3] * (1 + (0.6 * o.t) / o.T) * m);
-    this.money += pay;
-    this.dq.push(5);
-    this.ev.push(['serve', T.x, T.z, pay, o.id, p.id, m]);
-    if (!this.od.length && this.left > 0) this.next = Math.min(this.next, 2.5);
   }
   mult() {
     return Math.min(4, 1 + 0.5 * Math.floor(this.combo / 2));
   }
-  ignite(i) {
-    const t = this.tl[i];
-    t.fire = 1;
-    t.ft = 0;
-    if (t.it && t.it.k === 'pan' && t.it.c) t.it.c = 'patty_b';
-    this.ev.push(['burn', TILES[i].x, TILES[i].z]);
+  /* Hand one item to the most urgent customer who still needs it. */
+  serve(p, T) {
+    const k = p.hold.k;
+    if (this.ph === 'lobby' && FOOD_READY.includes(k)) {
+      p.hold = null;
+      this.ev.push(['part', T.x, T.z, 0]);
+      return;
+    }
+    const needs = (o) => RECIPES[o.r][1].findIndex((q, i) => q === k && !o.got[i]);
+    const o = this.od.filter((o) => needs(o) >= 0).sort((a, b) => a.t - b.t)[0];
+    if (!o) {
+      this.ev.push(['wrong', p.id]);
+      return;
+    }
+    const slot = needs(o);
+    o.got[slot] = 1;
+    o.by[slot] = p;
+    p.hold = null;
+    p.st.serve++;
+    if (o.got.includes(0)) {
+      this.ev.push(['part', T.x, T.z, o.id]);
+      return;
+    }
+    this.od.splice(this.od.indexOf(o), 1);
+    this.served++;
+    this.combo++;
+    this.best = Math.max(this.best, this.combo);
+    const m = this.mult(),
+      items = RECIPES[o.r][1],
+      worth = items.reduce((a, q) => a + PRICE[q], 0),
+      pay = Math.round(worth * (1 + (0.6 * o.t) / o.T) * m);
+    this.money += pay;
+    // split the money by who served what; rounding goes to whoever finished the order
+    let rest = pay;
+    items.forEach((q, i) => {
+      const cut = Math.floor((pay * PRICE[q]) / worth);
+      o.by[i].st.money += cut;
+      rest -= cut;
+    });
+    p.st.money += rest;
+    this.ev.push(['serve', T.x, T.z, pay, o.id, p.id, m]);
   }
-  step() {
-    const dt = DT,
-      P = [...this.pl.values()];
-    for (const p of P) {
-      stepBody(p, p.inp.x, p.inp.z);
-      if (p.hold && p.hold.k === 'pan' && p.hold.fire) p.fireT = (p.fireT || 0) + dt;
+
+  /* ---- using stations ---- */
+  deny(p) {
+    this.ev.push(['deny', p.id]);
+  }
+  give(p, k) {
+    p.hold = k ? { k } : null;
+    this.ev.push([k ? 'pick' : 'put', p.x, p.z]);
+  }
+  press(p, ti) {
+    const T = TILES[ti],
+      t = T && this.tl[ti],
+      h = p.hold && p.hold.k;
+    if (!T || boxDist(T, p.x, p.z) > 1.5) return; // also rejects far-away targets from clients
+    const bin = BINS[T.k];
+    if (bin) {
+      if (!h) {
+        if (bin === 'salad') p.st.grab++;
+        return this.give(p, bin);
+      }
+      if (h === bin) return this.give(p, null); // put it back
+      if (makesBurger(h, bin)) return this.build(p);
+      return this.deny(p);
     }
-    for (let i = 0; i < P.length; i++)
-      for (let j = i + 1; j < P.length; j++) {
-        const a = P[i],
-          b = P[j];
-        let dx = b.x - a.x,
-          dz = b.z - a.z,
-          d = Math.hypot(dx, dz);
-        if (d >= R * 2) continue;
-        if (d < 1e-4) {
-          dx = 1;
-          dz = 0;
-          d = 1;
-        } else {
-          dx /= d;
-          dz /= d;
-        }
-        const o = (R * 2 - Math.hypot(b.x - a.x, b.z - a.z)) / 2;
-        a.x -= dx * o;
-        a.z -= dz * o;
-        b.x += dx * o;
-        b.z += dz * o;
-        const rel = (a.vx + a.kx - b.vx - b.kx) * dx + (a.vz + a.kz - b.vz - b.kz) * dz;
-        if (rel > 3) {
-          const f = Math.min(rel * 0.62, 6.5);
-          a.kx -= dx * f * 0.7;
-          a.kz -= dz * f * 0.7;
-          b.kx += dx * f;
-          b.kz += dz * f;
-          if (!(a.bt > 0)) {
-            a.bt = 0.35;
-            (Math.hypot(a.kx, a.kz) > Math.hypot(b.kx, b.kz) ? a : b).st.bump++;
-            this.ev.push(['bump', (a.x + b.x) / 2, (a.z + b.z) / 2]);
-          }
-        }
-        collide(a);
-        collide(b);
-      }
-    for (const p of P) {
-      if (p.bt > 0) p.bt -= dt;
-      p.work = 0;
-      if (!p.inp.e) continue;
-      const h = p.hold;
-      if (h && h.k === 'ext') {
-        p.work = 3;
-        const T = this.fireAhead(p);
-        if (T) {
-          const t = this.tl[T.i];
-          t.ft = 0;
-          t.fire -= dt * 0.95;
-          if (t.fire <= 0) {
-            t.fire = 0;
-            p.st.fire++;
-            this.ev.push(['out', T.x, T.z]);
-          }
-        }
-        continue;
-      }
-      if (h) continue;
-      const i = findTarget(p),
-        T = TILES[i];
-      if (!T) continue;
-      const t = this.tl[i];
-      if (t.fire) continue;
-      if (T.k === 'b' && t.it && CHOP[t.it.k]) {
-        p.work = 1;
-        t.p += dt / 1.9;
-        if (t.p >= 1) {
+    switch (T.k) {
+      case 'G':
+        if (!t.it) {
+          if (h !== 'patty') return this.deny(p);
+          t.it = p.hold;
           t.p = 0;
-          t.it = { k: t.it.k + '_c' };
-          p.st.chop++;
-          this.ev.push(['done', T.x, T.z]);
+          p.hold = null;
+          p.st.cook++;
+          this.ev.push(['sear', T.x, T.z]);
+          return;
         }
-      } else if (T.k === 'K' && t.n) {
-        p.work = 2;
-        t.p += dt / 2.1;
-        if (t.p >= 1) {
+        if (t.it.k === 'patty') return this.deny(p);
+        if (h && !makesBurger(h, t.it.k)) return this.deny(p);
+        if (h) this.build(p);
+        else this.give(p, t.it.k); // burnt food too, which puts the fire out
+        t.it = null;
+        t.p = 0;
+        return;
+      case 'F':
+        if (!t.it) {
+          t.it = { k: 'frying' };
           t.p = 0;
-          t.n--;
-          this.tl[TILES.find((q) => q.k === 'P').i].n++;
-          p.st.wash++;
-          this.ev.push(['washed', T.x, T.z]);
+          p.st.fry++;
+          this.ev.push(['sear', T.x, T.z]);
+          return;
         }
-      }
-    }
-    const bt = this.burnTime();
-    this.tl.forEach((t, i) => {
-      const T = TILES[i];
-      if (t.fire) {
-        t.fire = Math.min(1, t.fire + dt * 0.12);
-        t.ft += dt;
-        if (t.ft > 9) {
-          t.ft = 0;
-          const nb = TILES.filter(
-            (q) =>
-              Math.abs(q.x - T.x) + Math.abs(q.z - T.z) === 1 && /[cGFb]/.test(q.k) && !this.tl[q.i].fire,
-          );
-          if (nb.length) {
-            this.ignite(nb[(Math.random() * nb.length) | 0].i);
-            this.ev.push(['spread']);
-          }
+        if (h || t.it.k === 'frying') return this.deny(p);
+        this.give(p, t.it.k);
+        t.it = null;
+        t.p = 0;
+        return;
+      case 'S':
+        if (h || t.p > 0) return this.deny(p);
+        p.st.grab++;
+        t.p = 1;
+        this.give(p, 'soda');
+        this.ev.push(['pour', T.x, T.z]);
+        return;
+      case 's': {
+        const s = p.sto[T.slot];
+        if (!h && !s) return;
+        if (s && makesBurger(h, s.k)) {
+          p.sto[T.slot] = null;
+          return this.build(p);
         }
+        p.sto[T.slot] = p.hold; // store, take, or swap
+        p.hold = s;
+        this.ev.push([s ? 'pick' : 'put', p.x, p.z]);
         return;
       }
-      if (T.k === 'G' && t.it && t.it.c && t.it.c !== 'patty_b') {
-        const a = t.it;
-        a.p += dt / (a.p < 1 ? 7 : bt);
-        if (a.c === 'patty' && a.p >= 1) {
-          a.c = 'patty_c';
-          this.ev.push(['cooked', T.x, T.z]);
-        }
-        if (a.p >= 2) {
-          this.blame(T);
-          this.ignite(i);
-        }
+      case 'T':
+        if (!h) return this.deny(p);
+        p.hold = null;
+        this.ev.push(['trash', T.x, T.z]);
+        return;
+      case 'V':
+        if (!h) return this.deny(p);
+        return this.serve(p, T);
+    }
+  }
+  build(p) {
+    p.hold = { k: 'burger' };
+    this.ev.push(['built', p.x, p.z]);
+  }
+
+  /* Food left too long burns and catches fire. Whoever is nearest gets the blame. */
+  burn(T) {
+    this.tl[T.i].it = { k: T.k === 'G' ? 'patty_b' : 'fries_b' };
+    this.ev.push(['burn', T.x, T.z]);
+    const near = [...this.pl.values()].sort(
+      (a, b) => Math.hypot(a.x - T.x, a.z - T.z) - Math.hypot(b.x - T.x, b.z - T.z),
+    )[0];
+    if (near) near.st.burn++;
+  }
+
+  /* ---- one 60 Hz step ---- */
+  step() {
+    this.stepPlayers();
+    this.stepStations();
+    this.stepShift();
+  }
+  stepPlayers() {
+    const P = [...this.pl.values()];
+    for (const p of P) stepBody(p, p.inp.x, p.inp.z);
+    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) this.bump(P[i], P[j]);
+    for (const p of P) if (p.bt > 0) p.bt -= DT;
+  }
+  bump(a, b) {
+    let dx = b.x - a.x,
+      dz = b.z - a.z;
+    const d = Math.hypot(dx, dz);
+    if (d >= R * 2) return;
+    if (d < 1e-4) {
+      dx = 1;
+      dz = 0;
+    } else {
+      dx /= d;
+      dz /= d;
+    }
+    const o = (R * 2 - d) / 2;
+    a.x -= dx * o;
+    a.z -= dz * o;
+    b.x += dx * o;
+    b.z += dz * o;
+    const rel = (a.vx + a.kx - b.vx - b.kx) * dx + (a.vz + a.kz - b.vz - b.kz) * dz;
+    if (rel > 3) {
+      const f = Math.min(rel * 0.62, 6.5);
+      a.kx -= dx * f * 0.7;
+      a.kz -= dz * f * 0.7;
+      b.kx += dx * f;
+      b.kz += dz * f;
+      if (!(a.bt > 0)) {
+        a.bt = 0.35;
+        (Math.hypot(a.kx, a.kz) > Math.hypot(b.kx, b.kz) ? a : b).st.bump++;
+        this.ev.push(['bump', (a.x + b.x) / 2, (a.z + b.z) / 2]);
       }
-      if (T.k === 'F' && t.it && t.it.k !== 'fries_b') {
-        t.p += dt / (t.p < 1 ? 6 : bt * 1.15);
-        if (t.it.k === 'potato_c' && t.p >= 1) {
-          t.it = { k: 'fries' };
-          this.ev.push(['cooked', T.x, T.z]);
-        }
-        if (t.p >= 2) {
-          t.it = { k: 'fries_b' };
-          this.blame(T);
-          this.ignite(i);
-        }
+    }
+    collide(a);
+    collide(b);
+  }
+  stepStations() {
+    const bt = this.plan().burn;
+    for (const T of TILES) {
+      const t = this.tl[T.i];
+      if (T.k === 'S' && t.p > 0) t.p = Math.max(0, t.p - DT / SODA_COOLDOWN);
+      if (!COOK_TIME[T.k] || !t.it || t.it.k.endsWith('_b')) continue;
+      // progress 0..1 cooks, 1..2 burns
+      t.p += DT / (t.p < 1 ? COOK_TIME[T.k] : bt);
+      if (t.p >= 1 && (t.it.k === 'patty' || t.it.k === 'frying')) {
+        t.it = { k: T.k === 'G' ? 'patty_c' : 'fries' };
+        this.ev.push(['cooked', T.x, T.z]);
       }
-    });
-    for (let i = this.dq.length; i--;)
-      if ((this.dq[i] -= dt) <= 0) {
-        this.dq.splice(i, 1);
-        this.tl[TILES.find((q) => q.k === 'D').i].n++;
-        this.ev.push(['dirty']);
-      }
+      if (t.p >= 2) this.burn(T);
+    }
+  }
+  stepShift() {
     if (this.ph === 'prep') {
-      if ((this.tm -= dt) <= 0) this.ph = 'play';
+      if ((this.tm -= DT) <= 0) this.ph = 'play';
+    } else if (this.ph === 'break') {
+      if ((this.tm -= DT) <= 0) {
+        this.ph = 'prep'; // the round number is on screen, customers come right after
+        this.tm = 1.8;
+        this.beginRound();
+      }
     } else if (this.ph === 'play') {
-      if (this.left > 0 && this.od.length < 6 && (this.next -= dt) <= 0) this.spawn();
-      if (this.haz > 0 && (this.haz -= dt) <= 0) {
-        const c = TILES.filter(
-          (T) => T.k === 'G' && !this.tl[T.i].fire && !(this.tl[T.i].it && this.tl[T.i].it.c),
-        );
-        if (c.length) {
-          this.ignite(c[(Math.random() * c.length) | 0].i);
-          this.ev.push(['hazard']);
-        }
+      const plan = this.plan();
+      // once a wave is fully dealt with, count down the breather, then send the next one
+      if (!this.queue && !this.od.length && this.wave < plan.waves && (this.next -= DT) <= 0)
+        this.beginWave();
+      // a wave walks in one after another, half a second apart
+      if (this.queue > 0 && this.od.length < 8 && (this.arrive -= DT) <= 0) {
+        this.arrive = 0.5;
+        this.spawn();
       }
       for (const o of [...this.od])
-        if ((o.t -= dt) <= 0) {
+        if ((o.t -= DT) <= 0) {
           this.od.splice(this.od.indexOf(o), 1);
           this.strikes++;
           this.combo = 0;
           this.ev.push(['expire', o.id]);
-          if (this.strikes >= 3) {
-            this.finish();
-            return;
-          }
+          if (this.strikes >= MAX_LOST) return this.finish();
         }
-      if (!this.left && !this.od.length) {
-        const b = 5 + this.day * 5;
-        this.money += b;
-        this.ev.push(['clear', this.day, b]);
-        this.day++;
+      if (this.wave >= plan.waves && !this.queue && !this.od.length) {
+        this.ev.push(['clear', this.round]);
         this.ph = 'break';
-        this.tm = 4;
-      }
-    } else if (this.ph === 'break') {
-      if ((this.tm -= dt) <= 0) {
-        this.ph = 'prep';
-        this.tm = 4;
-        this.beginDay();
+        this.tm = BREATHER;
       }
     }
-  }
-  blame(T) {
-    let b = null,
-      d = 1e9;
-    for (const p of this.pl.values()) {
-      const q = Math.hypot(p.x - T.x, p.z - T.z);
-      if (q < d) {
-        d = q;
-        b = p;
-      }
-    }
-    if (b) b.st.burn++;
   }
   finish() {
     this.ph = 'over';
     this.od = [];
-    const P = [...this.pl.values()],
+    const P = [...this.pl.values(), ...this.gone],
       tot = (k) => P.reduce((a, p) => a + p.st[k], 0) || 1;
-    const TT = [
-        ['serve', 'Head Chef', 1.15],
-        ['wash', 'Dishwasher MVP', 1],
-        ['burn', 'Kitchen Menace', 0.95],
-        ['chop', 'Chop Champion', 1],
-        ['cook', 'Grill Sergeant', 1],
-        ['fire', 'Fire Marshal', 1.05],
-        ['bump', 'Human Bumper Car', 0.8],
-      ],
-      c = [];
-    for (const p of P) for (const [k, n, w] of TT) if (p.st[k]) c.push([p.id, n, (p.st[k] / tot(k)) * w]);
+    const titles = [
+      ['money', 'Head Chef', 1.3],
+      ['serve', 'Star Server', 1.05],
+      ['cook', 'Grill Sergeant', 1],
+      ['fry', 'Fry Guru', 1],
+      ['grab', 'Soda & Salad Boss', 0.95],
+      ['burn', 'Kitchen Menace', 0.95],
+      ['bump', 'Human Bumper Car', 0.8],
+    ];
+    const c = [];
+    for (const p of P) for (const [k, n, w] of titles) if (p.st[k]) c.push([p.id, n, (p.st[k] / tot(k)) * w]);
     c.sort((a, b) => b[2] - a[2]);
     const got = {},
       used = {};
@@ -646,7 +374,7 @@ class Sim {
         used[n] = 1;
       }
     this.res = {
-      day: this.day - 1,
+      round: this.round,
       money: this.money,
       served: this.served,
       best: this.best,
@@ -656,26 +384,27 @@ class Sim {
         color: p.color,
         title: got[p.id] || 'Moral Support',
         st: p.st,
-        sc: p.st.serve * 4 + p.st.cook * 2 + p.st.chop * 1.5 + p.st.wash * 2 + p.st.fire * 2 - p.st.burn,
-      })).sort((a, b) => b.sc - a.sc),
+      })).sort((a, b) => b.st.money - a.st.money),
     };
     this.ev.push(['over']);
   }
+
+  /* What everyone may see. Storage is private, so it is only added by snapFor(). */
   snap() {
     const r = (v) => Math.round(v * 1000) / 1000;
     return {
       ph: this.ph,
       tm: r(this.tm),
-      day: this.day,
+      rd: this.round,
+      wv: this.wave,
+      nx: r(this.untilNext()),
+      wn: this.round >= LAST_ROUND ? 0 : this.plan().waves,
       m: this.money,
       s: this.strikes,
       cb: this.combo,
       mu: this.mult(),
-      left: this.left || 0,
-      od: this.od.map((o) => [o.id, o.r, r(o.t), r(o.T)]),
-      tl: this.tl
-        .map((t, i) => [i, t.it, t.n, r(t.p), r(t.fire)])
-        .filter((a) => a[1] || a[2] || a[3] || a[4]),
+      od: this.od.map((o) => [o.id, o.r, r(o.t), r(o.T), o.got]),
+      tl: this.tl.map((t, i) => [i, t.it, r(t.p)]).filter((a) => a[1] || a[2]),
       pl: [...this.pl.values()].map((p) => ({
         id: p.id,
         name: p.name,
@@ -688,10 +417,13 @@ class Sim {
         kx: r(p.kx),
         kz: r(p.kz),
         h: p.hold,
-        w: p.work,
         ack: p.ack,
       })),
       res: this.ph === 'over' ? this.res : null,
     };
+  }
+  snapFor(id, base = this.snap()) {
+    const p = this.pl.get(id);
+    return { ...base, sto: p ? p.sto : [] };
   }
 }

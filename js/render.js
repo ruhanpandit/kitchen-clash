@@ -44,7 +44,7 @@ resize();
 function camera(dt, over) {
   G.yaw += (G.yawT - G.yaw) * (1 - Math.exp(-6 * dt));
   const t2 = Math.tan((cam.fov * Math.PI) / 360),
-    d = Math.max(8.1 / (t2 * cam.aspect) + 2.5, (7.0 / t2) * 0.86 + 1);
+    d = Math.max(4.9 / (t2 * cam.aspect) + 2, (5.1 / t2) * 0.86 + 1);
   if (over) {
     const dd = Math.max(15, 6 / (t2 * cam.aspect));
     cam.position.set(70 + Math.sin(T0 * 0.25) * 1.5, 4.3, dd);
@@ -62,9 +62,9 @@ function camera(dt, over) {
   cam.position.set(
     Math.sin(y) * Math.cos(el) * d + J(s),
     Math.sin(el) * d + J(s),
-    Math.cos(y) * Math.cos(el) * d - 1.75,
+    Math.cos(y) * Math.cos(el) * d - 1.3,
   );
-  cam.lookAt(0, 0, -1.75);
+  cam.lookAt(0, 0, -1.3);
 }
 let T0 = 0;
 function setItem(v, g, it) {
@@ -89,96 +89,49 @@ function ring(id, x, y, z, frac, col, icon, warn) {
   r.classList.toggle('warn', !!warn);
   pin(r, x, y, z, 1);
 }
-const E0 = [0, null, 0, 0, 0];
+const E0 = [0, null, 0];
 function render(v, dt) {
   T0 += dt;
   const over = v.ph === 'over' && G.mode !== 'demo';
   camera(dt, over);
   cam.updateMatrixWorld();
   world.style.visibility = over ? 'hidden' : '';
-  const so = { cook: 0, fry: 0, wash: 0, spray: 0, fire: 0, play: v.ph === 'play' };
+  const so = { cook: 0, fry: 0, fire: 0, play: v.ph === 'play' };
   const tv = [];
   for (const t of v.tl) tv[t[0]] = t;
   beltT.offset.x = (-T0 * 0.7) % 1;
   for (const r of rings.values()) r.on = 0;
-  const busy = {}; // boards in use by a chopping chef
-  for (const p of v.pl) {
-    if (p.w === 1 || p.w === 2) {
-      const b = p.id === G.my && G.b ? G.b : p,
-        i = findTarget(b);
-      if (i >= 0) busy[i] = p.w;
-    }
-    if (p.w === 2) so.wash = 1;
-    if (p.w === 3) so.spray = 1;
-  }
   for (const q of views) {
     const T = q.T,
-      [, it, n, p, fire] = tv[T.i] || E0;
+      [, item, p] = tv[T.i] || E0;
+    // storage trays only ever show your own things; the soda cup shows when one is ready
+    const it =
+      T.k === 's' ? (v.sto && v.sto[T.slot]) || null : T.k === 'S' ? (p > 0 ? null : { k: 'soda' }) : item;
     setItem(q, q.g, it);
     if (q.pop) {
       q.pop = Math.max(0, q.pop - dt * 5);
-      const s = (T.k === 'F' ? 0.85 : 1) * (1 + Math.sin(q.pop * Math.PI) * 0.22);
-      q.g.scale.set(s, s, s);
+      q.g.scale.setScalar(q.size * (1 + Math.sin(q.pop * Math.PI) * 0.22));
     }
-    if (q.st && q.n !== n) {
-      q.n = n;
-      q.st.clear();
-      for (let i = 0; i < Math.min(n, 7); i++) {
-        const m = plateM(T.k !== 'P');
-        m.position.set((i % 2) * 0.02, i * 0.05, 0);
-        q.st.add(m);
-      }
+    const burnt = it && it.k.endsWith('_b');
+    if (T.k === 'G' && it && !burnt) {
+      so.cook++;
+      if (Math.random() < dt * 14)
+        part(T.x + J(0.3), 1.1, T.z + J(0.3), { c: '#fff3da', vy: 0.9, s0: 0.1, s1: 0.34, l: 0.8, a: 0.55 });
+      if (Math.random() < dt * 10)
+        part(T.x + J(0.3), 1.08, T.z + J(0.3), {
+          c: '#ffd86b',
+          vx: J(1.6),
+          vz: J(1.6),
+          vy: 1.6,
+          g: 7,
+          s0: 0.05,
+          s1: 0.03,
+          l: 0.35,
+          a: 1,
+        });
+      heat(T, p);
     }
-    if (q.kn) {
-      const c = busy[T.i] === 1;
-      if (c) {
-        const a = T0 * 17;
-        q.kn.position.set(T.x + Math.sin(T0 * 3) * 0.13, 1.0 + Math.abs(Math.sin(a / 2)) * 0.32, T.z + 0.03);
-        q.kn.rotation.set(0, 0, 0);
-        if (Math.floor(a / 6.283) !== q.k) {
-          q.k = Math.floor(a / 6.283);
-          Snd.chop();
-          const cc =
-            { lettuce: '#7ed348', tomato: '#ea3429', onion: '#d79ce0', potato: '#f4dc8e' }[it && it.k] ||
-            '#fff';
-          burst(T.x, 1.05, T.z, cc, 4, 2);
-        }
-        q.g.scale.y = 1 - 0.12 * Math.abs(Math.cos(a / 2));
-      } else {
-        q.kn.position.set(T.x + 0.33, 0.94, T.z + 0.05);
-        q.kn.rotation.set(0, 0.1, 1.5);
-      }
-    }
-    if (T.k === 'G') {
-      const on = it && it.c && !fire;
-      q.fl.material.opacity = on ? 0.7 + Math.sin(T0 * 30) * 0.2 : 0;
-      if (on) {
-        so.cook++;
-        if (Math.random() < dt * 14)
-          part(T.x + J(0.3), 1.1, T.z + J(0.3), {
-            c: '#fff3da',
-            vy: 0.9,
-            s0: 0.1,
-            s1: 0.34,
-            l: 0.8,
-            a: 0.55,
-          });
-        if (Math.random() < dt * 10)
-          part(T.x + J(0.3), 1.08, T.z + J(0.3), {
-            c: '#ffd86b',
-            vx: J(1.6),
-            vz: J(1.6),
-            vy: 1.6,
-            g: 7,
-            s0: 0.05,
-            s1: 0.03,
-            l: 0.35,
-            a: 1,
-          });
-        heat(T, it.p);
-      }
-    }
-    if (T.k === 'F' && it && !fire) {
+    if (T.k === 'F' && it && !burnt) {
       so.fry++;
       if (Math.random() < dt * 16)
         part(T.x + J(0.5), 1.24, T.z + J(0.45), {
@@ -193,33 +146,18 @@ function render(v, dt) {
         });
       heat(T, p);
     }
-    if (T.k === 'b' && p > 0) ring(T.i, T.x, 1.65, T.z, p, '#ffb01f', '\u{1F52A}');
-    if (T.k === 'K') {
-      if (p > 0 || (n && busy[T.i])) ring(T.i, T.x, 1.75, T.z, p, '#35b8ff', '\u{1F4A7}');
-      if (busy[T.i] && Math.random() < dt * 22)
-        part(T.x + J(0.4), 1, T.z + J(0.4), {
-          c: Math.random() < 0.5 ? '#bdeaff' : '#ffffff',
-          vx: J(1.4),
-          vz: J(1.4),
-          vy: 1.5,
-          g: 6,
-          s0: 0.1,
-          s1: 0.07,
-          l: 0.5,
-          a: 0.9,
-        });
-    }
-    if (fire) {
+    if (T.k === 'S' && p > 0)
+      ring(T.i, T.x, 2.2, T.z, 1 - p, '#35b8ff', String(Math.ceil(p * SODA_COOLDOWN)));
+    if (burnt && COOK_TIME[T.k]) {
       so.fire++;
       for (let i = 0; i < 2; i++) if (Math.random() < dt * 26) fxFire(T.x, 1.05, T.z);
-      if (fire < 0.97) ring('f' + T.i, T.x, 2, T.z, fire, '#ff5a1f', '\u{1F525}');
     }
   }
   function heat(T, p) {
-    if (p < 1) ring(T.i, T.x, 1.85, T.z, p, '#2fc25b', '');
-    else if (p < 1.4) ring(T.i, T.x, 1.85, T.z, 1, '#2fc25b', '\u2714');
+    if (p < 1) ring(T.i, T.x, T.k === 'G' ? 1.35 : 1.85, T.z, p, '#2fc25b', '');
+    else if (p < 1.4) ring(T.i, T.x, T.k === 'G' ? 1.35 : 1.85, T.z, 1, '#2fc25b', '\u2714');
     else if (p < 2) {
-      ring(T.i, T.x, 1.85, T.z, (p - 1.4) / 0.6, '#ef2e2e', '\u2757', 1);
+      ring(T.i, T.x, T.k === 'G' ? 1.35 : 1.85, T.z, (p - 1.4) / 0.6, '#ef2e2e', '\u2757', 1);
       if (Math.random() < dt * 20 * (p - 1))
         part(T.x + J(0.2), 1.2, T.z + J(0.2), { c: '#5a5360', vy: 1.2, s0: 0.2, s1: 0.7, l: 1.1, a: 0.55 });
     }
@@ -296,30 +234,8 @@ function render(v, dt) {
     c.hands.forEach((m, i) => {
       const s = i ? 1 : -1;
       if (hold) m.position.set(s * 0.27, 0.57, 0.42);
-      else if (p.w === 1) m.position.set(s * 0.2, 0.58 + (i ? Math.abs(Math.sin(T0 * 8.5)) * 0.22 : 0), 0.42);
-      else if (p.w === 2) m.position.set(s * 0.14 + Math.sin(T0 * 14) * 0.07, 0.56, 0.44);
       else m.position.set(s * 0.37, 0.5 + S * s * 0.04 * w, 0.06 - S * s * 0.2 * w);
     });
-    if (p.h && p.h.k === 'pan') c.h.rotation.y = Math.PI;
-    else c.h.rotation.y = 0;
-    if (p.h && p.h.fire) {
-      so.fire++;
-      if (Math.random() < dt * 30) fxFire(c.x + Math.sin(c.f) * 0.55, 0.75, c.z + Math.cos(c.f) * 0.55);
-    }
-    if (p.w === 3)
-      for (let i = 0; i < 2; i++) {
-        const a = c.f + J(0.35);
-        part(c.x + Math.sin(c.f) * 0.75, 1, c.z + Math.cos(c.f) * 0.75, {
-          c: '#f2fbff',
-          vx: Math.sin(a) * 5,
-          vz: Math.cos(a) * 5,
-          vy: 0.3 + J(0.8),
-          s0: 0.16,
-          s1: 0.75,
-          l: 0.45,
-          a: 0.6,
-        });
-      }
     if (sp > 6.5 && Math.random() < 0.5)
       part(c.x, 0.1, c.z, {
         c: '#ffffff',
@@ -352,7 +268,7 @@ function render(v, dt) {
     const i = findTarget(G.b);
     if (i >= 0) {
       const T = TILES[i];
-      ht = hint(T, tv[i] || E0, mp.h);
+      ht = hint(T, tv[i] || E0, mp.h && mp.h.k, v.sto && v.sto[T.slot]);
       hl.visible = true;
       hl.position.x = T.x;
       hl.position.z = T.z;
@@ -386,113 +302,38 @@ const hintE = el('hint');
 const NM = {
   bun: 'bun',
   patty: 'raw patty',
-  patty_c: 'patty',
+  patty_c: 'cooked patty',
   patty_b: 'burnt patty',
-  cheese: 'cheese',
-  lettuce: 'lettuce',
-  tomato: 'tomato',
-  onion: 'onion',
-  potato: 'potato',
-  lettuce_c: 'chopped lettuce',
-  tomato_c: 'sliced tomato',
-  onion_c: 'sliced onion',
-  potato_c: 'cut potato',
+  burger: 'burger',
   fries: 'fries',
   fries_b: 'burnt fries',
-  plate: 'plate',
-  pan: 'pan',
-  ext: 'extinguisher',
-  dirty: 'dirty plates',
+  salad: 'salad',
+  soda: 'soda',
 };
-function hint(T, [, it, n, p, fire], h) {
-  const k = T.k,
-    c = CRATE[k];
-  if (fire)
-    return h && h.k === 'ext' ? 'Hold to spray' : it && it.k === 'pan' && !h ? 'Grab burning pan' : '';
-  if (h && h.k === 'ext') return (k === 'c' || k === 'E') && !it ? 'Put down' : '';
-  if (c)
-    return !h
-      ? 'Take ' + NM[c]
-      : h.k === 'plate' && canAdd(h.c, c)
-        ? 'Add ' + NM[c]
-        : h.k === 'pan' && !h.c && c === 'patty'
-          ? 'Add patty'
-          : h.k === c
-            ? 'Put back'
-            : '';
-  const mv = (pl, s) => (s.k === 'pan' ? s.c === 'patty_c' && canAdd(pl.c, s.c) : canAdd(pl.c, s.k));
-  switch (k) {
-    case 'T':
-      return h && (h.k === 'plate' ? h.c.length : h.k === 'pan' ? h.c || h.fire : h.k !== 'dirty')
-        ? 'Throw away'
-        : '';
-    case 'D':
-      return n && (!h || h.k === 'dirty') ? 'Take dirty plates' : '';
-    case 'K':
-      return h && h.k === 'dirty' ? 'Drop in sink' : !h && n ? 'Hold to wash' : '';
-    case 'P':
-      return !h && n
-        ? 'Take plate'
-        : h && h.k === 'plate' && !h.c.length
-          ? 'Put back'
-          : h && n && canAdd([], h.k)
-            ? 'Plate it'
-            : '';
-    case 'V':
-      return h && h.k === 'plate' && h.c.length ? 'Serve!' : '';
+/* The prompt shown under the station you are facing. h is what you hold, own is your stored item. */
+function hint(T, [, it, p], h, own) {
+  const bin = BINS[T.k];
+  if (bin) return !h ? 'Take ' + NM[bin] : h === bin ? 'Put back' : makesBurger(h, bin) ? 'Make burger' : '';
+  switch (T.k) {
     case 'G':
-      return !it
-        ? h && h.k === 'pan'
-          ? 'Put pan down'
-          : ''
-        : !h
-          ? it.c
-            ? 'Pick up pan'
-            : ''
-          : h.k === 'patty' && !it.c
-            ? 'Cook patty'
-            : h.k === 'plate' && mv(h, it)
-              ? 'Plate patty'
-              : '';
+      if (it && it.k === 'patty_b') return h ? 'Empty your hands first' : 'Grab burnt patty';
+      if (!it) return h === 'patty' ? 'Cook patty' : '';
+      if (it.k === 'patty') return '';
+      return !h ? 'Take ' + NM[it.k] : makesBurger(h, it.k) ? 'Make burger' : '';
     case 'F':
-      return !it
-        ? h && h.k === 'potato_c'
-          ? 'Fry'
-          : ''
-        : it.k === 'potato_c'
-          ? ''
-          : !h
-            ? 'Take ' + NM[it.k]
-            : h.k === 'plate' && mv(h, it)
-              ? 'Plate fries'
-              : '';
-    case 'b':
-      return !it
-        ? h && (CHOP[h.k] || (/_c$/.test(h.k) && h.k !== 'patty_c'))
-          ? 'Put on board'
-          : ''
-        : CHOP[it.k]
-          ? h
-            ? ''
-            : 'Hold to chop'
-          : !h
-            ? 'Take ' + NM[it.k]
-            : h.k === 'plate' && mv(h, it)
-              ? 'Add ' + NM[it.k]
-              : '';
-    default:
-      return !it
-        ? h
-          ? 'Put down'
-          : ''
-        : !h
-          ? 'Take ' + NM[it.k]
-          : (it.k === 'plate' && mv(it, h)) || (h.k === 'plate' && mv(h, it))
-            ? 'Add to plate'
-            : it.k === 'pan' && !it.c && h.k === 'patty'
-              ? 'Put in pan'
-              : '';
+      if (it && it.k === 'fries_b') return h ? 'Empty your hands first' : 'Grab burnt fries';
+      return !it ? 'Make fries' : it.k === 'frying' || h ? '' : 'Take ' + NM[it.k];
+    case 'S':
+      return h ? '' : p > 0 ? 'Refilling...' : 'Take soda';
+    case 's':
+      if (!own) return h ? 'Store' : '';
+      return !h ? 'Take ' + NM[own.k] : makesBurger(h, own.k) ? 'Make burger' : 'Swap';
+    case 'T':
+      return h ? 'Throw away' : '';
+    case 'V':
+      return FOOD_READY.includes(h) ? 'Serve!' : '';
   }
+  return '';
 }
 function customers(v, dt) {
   const L = v.od,
@@ -504,7 +345,7 @@ function customers(v, dt) {
         ['#ffd9b3', '#c98f5f', '#8a5a3a', '#f3c39b', '#b7e08c', '#e6a6d8'][(o[0] * 7) % 6],
         ((o[0] * 3) % 11) + 1,
       );
-      c.g.position.set(o[0] % 2 ? -9 : 9, 0, -5.1);
+      c.g.position.set(o[0] % 2 ? -0.6 : 0.6, 0, -9.8);
       c.e = el('mood');
       c.m = document.createTextNode('');
       c.d = document.createElement('small');
@@ -512,12 +353,12 @@ function customers(v, dt) {
       scene.add(c.g);
       custs.set(o[0], c);
     }
-    c.tx = (i - (L.length - 1) / 2) * Math.min(1.5, 8 / L.length);
-    c.tz = -4.65;
+    c.tx = (i - (L.length - 1) / 2) * Math.min(1.3, 5.6 / L.length);
+    c.tz = -OZ - 1.1 - (L.length > 4 && i % 2 ? 0.75 : 0); // big waves stand in two rows
     const f = o[2] / o[3],
       m = f > 0.55 ? '\u{1F60A}' : f > 0.25 ? '\u{1F610}' : '\u{1F621}';
     if (c.m.data !== m) c.m.data = m;
-    c.d.textContent = '$' + RECIPES[o[1]][3];
+    c.d.textContent = '$' + RECIPES[o[1]][1].reduce((a, k) => a + PRICE[k], 0);
     c.f = f;
   });
   for (const [i, c] of custs) {
@@ -531,10 +372,10 @@ function customers(v, dt) {
       }
       c.t += dt;
       if (c.t > 0.7) {
-        c.tx = g.x < 0 ? -11 : 11;
-        c.tz = -5.6;
+        c.tx = g.x < 0 ? -0.6 : 0.6;
+        c.tz = -10;
       }
-      if (Math.abs(g.x) > 10.4 || c.t > 8) {
+      if (g.z < -9.8 || c.t > 8) {
         scene.remove(c.g);
         c.e.remove();
         custs.delete(i);
@@ -567,13 +408,32 @@ let hs = '';
 function setText(e, t) {
   if (e.textContent !== t) e.textContent = t;
 }
+/* 3, 2, 1 in the middle of the screen before customers come back. */
+let countShown = 0;
+function countdown(v) {
+  const n = G.mode !== 'demo' && v.nx > 0 && v.nx <= 3 ? Math.ceil(v.nx) : 0;
+  if (n === countShown) return;
+  countShown = n;
+  const e = $('count');
+  e.classList.toggle('hide', !n);
+  if (!n) return;
+  e.textContent = n;
+  e.style.animation = 'none';
+  void e.offsetWidth;
+  e.style.animation = '';
+  Snd.play(['count', n]);
+}
 function hud(v) {
+  countdown(v);
   $('hud').classList.toggle('hide', G.mode === 'demo' || v.ph === 'lobby' || v.ph === 'over');
   setText($('money'), '$' + v.m);
-  setText($('dayl'), 'DAY ' + v.day + (v.ph === 'play' ? ' \u00B7 ' + (v.left + v.od.length) + ' left' : ''));
+  setText($('dayl'), 'ROUND ' + v.rd);
+  const waveText = v.wn ? `Wave ${Math.max(1, v.wv)} of ${v.wn}` : 'Survive!';
+  setText($('wave'), v.nx > 0 || v.ph !== 'play' ? '' : waveText);
+  setText($('lost'), `${v.s} of ${MAX_LOST} customers lost`);
   setText($('combo'), v.cb > 1 ? v.cb + ' COMBO  x' + v.mu : '');
   [...$('hearts').children].forEach((h, i) => {
-    const on = i < 3 - v.s;
+    const on = i < MAX_LOST - v.s;
     if (h.classList.contains('on') !== on) {
       h.classList.toggle('on', on);
       h.classList.add('pop');
@@ -581,7 +441,7 @@ function hud(v) {
     }
   });
   const ids = new Set();
-  for (const [id, r, t, T] of v.od) {
+  for (const [id, r, t, T, got] of v.od) {
     ids.add(id);
     let k = tix.get(id);
     if (!k) {
@@ -589,22 +449,22 @@ function hud(v) {
       const q = RECIPES[r];
       const n = el('nm', k);
       n.textContent = q[0];
-      const m = new Image();
-      m.className = 'main';
-      m.src = ICON['r' + r];
-      k.append(m);
-      const b = el('bar', k);
-      k.b = b.appendChild(document.createElement('b'));
-      const ic = el('ic', k);
-      for (const c of q[1]) {
-        const m = new Image();
+      k.items = q[1].map((c) => {
+        const e = el('it'),
+          m = new Image();
         m.src = ICON[c];
         m.alt = NM[c];
-        ic.append(m);
-      }
+        e.append(m);
+        return e;
+      });
+      const ic = el(q[1].length > 2 ? 'ic many' : 'ic', k);
+      ic.append(...k.items);
+      const b = el('bar', k);
+      k.b = b.appendChild(document.createElement('b'));
       tix.set(id, k);
     }
     const f = t / T;
+    k.items.forEach((e, i) => e.classList.toggle('got', !!got[i]));
     k.b.style.width = (f * 100).toFixed(1) + '%';
     k.classList.toggle('mid', f <= 0.55 && f > 0.25);
     k.classList.toggle('low', f <= 0.25);
@@ -682,7 +542,7 @@ function cash(x, z, t, col) {
 }
 function events(L) {
   for (const e of L) {
-    if (e[0] === 'deny' && e[1] !== G.my) continue;
+    if ((e[0] === 'deny' || e[0] === 'wrong') && e[1] !== G.my) continue;
     if (e[0] === 'dash' && e[1] === G.my) continue;
     Snd.play(e);
     const x = e[1],
@@ -715,46 +575,44 @@ function events(L) {
         break;
       }
       case 'wrong':
-        rib('NO TICKET FOR THAT!', 1);
+        rib('NOBODY ORDERED THAT!', 1);
         break;
       case 'expire':
-        rib('ORDER MISSED!', 1);
+        rib('CUSTOMER LOST!', 1);
         G.shake = 0.25;
         break;
       case 'burn':
         G.shake = 0.18;
         burst(x, 1.2, z, ['#ff7a1a', '#ffc52e', '#333'], 16, 4);
         break;
-      case 'hazard':
-        rib('GREASE FIRE!', 1);
-        break;
-      case 'spread':
-        rib('FIRE IS SPREADING!', 1);
-        break;
       case 'bump':
         burst(x, 0.8, z, ['#fff', '#ffe14d'], 8, 3.5);
         break;
-      case 'splash':
-      case 'washed':
-        burst(x, 1, z, ['#8fdcff', '#fff'], 12, 3);
+      case 'part':
+        burst(x, 1.2, z, ['#8dff9c', '#fff'], 10, 3);
+        cash(x, z, '\u2714');
         break;
-      case 'done':
+      case 'built':
         burst(x, 1.1, z, '#ffe14d', 8, 3);
+        break;
+      case 'pour':
+        burst(x - 0.2, 1.1, z, ['#7a3b1d', '#fff'], 7, 2);
         break;
       case 'cooked':
         burst(x, 1.2, z, '#8dff9c', 8, 2.5);
         break;
-      case 'out':
-        burst(x, 1.2, z, '#e8f6ff', 12, 3);
-        break;
       case 'trash':
         burst(x, 1.1, z, '#8a7f74', 6, 2);
         break;
-      case 'day':
-        banner('GET READY', 'DAY ' + e[1]);
+      case 'round':
+        if (e[1] >= LAST_ROUND) banner('ROUND ' + e[1], 'FINAL RUSH');
+        else banner('ROUND ' + e[1], 'GET READY');
+        break;
+      case 'wave':
+        if (e[1] > 1) rib('WAVE ' + e[1] + '!');
         break;
       case 'clear':
-        banner('DAY ' + e[1] + ' DONE!', 'BONUS +$' + e[2]);
+        rib('ROUND ' + e[1] + ' CLEARED!');
         break;
     }
   }

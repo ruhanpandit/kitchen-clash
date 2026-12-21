@@ -2,8 +2,8 @@
 'use strict';
 
 const keys = {},
-  inp = { x: 0, z: 0, e: 0 },
-  joy = { x: 0, z: 0, e: 0 };
+  inp = { x: 0, z: 0 },
+  joy = { x: 0, z: 0 };
 const typing = () => /INPUT/.test((document.activeElement || {}).tagName || '');
 function readInput() {
   let x = 0,
@@ -25,13 +25,11 @@ function readInput() {
     s = Math.sin(G.yawT);
   inp.x = Math.round((x * c + z * s) * 100) / 100;
   inp.z = Math.round((z * c - x * s) * 100) / 100;
-  inp.e = !G.help && (keys.KeyE || keys.Space || joy.e) ? 1 : 0;
 }
 function doUse(space) {
   if (!G.b || !G.view || G.view.ph === 'over') return;
   const t = findTarget(G.b);
-  const mp = G.view.pl.find((p) => p.id === G.my);
-  if (space && t < 0 && !(mp && mp.h && mp.h.k === 'ext')) return doDash();
+  if (space && t < 0) return doDash();
   readInput();
   if (G.mode === 'client') send({ t: 'a', i: t, x: inp.x, z: inp.z, f: Math.round(G.b.f * 1000) / 1000 });
   else {
@@ -75,7 +73,7 @@ addEventListener('keyup', (e) => {
 });
 const clr = () => {
   for (const k in keys) keys[k] = 0;
-  joy.x = joy.z = joy.e = 0;
+  joy.x = joy.z = 0;
 };
 addEventListener('blur', clr);
 document.addEventListener('visibilitychange', clr);
@@ -119,10 +117,8 @@ if (matchMedia('(pointer:coarse)').matches) {
   $('tA').onpointerdown = (e) => {
     e.preventDefault();
     $('tA').setPointerCapture(e.pointerId);
-    joy.e = 1;
     doUse();
   };
-  $('tA').onpointerup = $('tA').onpointercancel = () => (joy.e = 0);
   $('tD').onpointerdown = (e) => {
     e.preventDefault();
     doDash();

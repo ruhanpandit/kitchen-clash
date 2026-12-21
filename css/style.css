@@ -210,13 +210,6 @@ canvas#c {
   text-align: center;
   min-height: 23px;
 }
-.tk .main {
-  display: block;
-  height: 74px;
-  margin: 0 auto;
-  object-fit: contain;
-  max-width: 100%;
-}
 .tk .ic {
   display: flex;
   flex-wrap: wrap;
@@ -757,9 +750,6 @@ input:focus {
   font-size: 14px;
 }
 @media (max-width: 820px) {
-  .tk .main {
-    height: 46px;
-  }
   .tk .ic img {
     width: 21px;
     height: 21px;
@@ -788,5 +778,93 @@ input:focus {
   #lobby {
     width: 220px;
     padding: 12px;
+  }
+}
+/* ticket items, checked off as they are served */
+.tk .ic {
+  padding: 6px 4px;
+}
+.tk .it {
+  position: relative;
+  width: 58px;
+  height: 58px;
+}
+.tk .many .it {
+  width: 42px;
+  height: 42px;
+}
+.tk .it img {
+  width: 100%;
+  height: 100%;
+}
+.tk .it.got img {
+  opacity: 0.35;
+}
+.tk .it.got::after {
+  content: '\2714';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 38px;
+  color: var(--grn);
+}
+@media (max-width: 820px) {
+  .tk .it,
+  .tk .many .it {
+    width: 30px;
+    height: 30px;
+  }
+  .tk .it.got::after {
+    font-size: 22px;
+  }
+}
+/* lost customer tracker, wave counter, earnings */
+#lost {
+  background: #fbe3ae;
+  text-align: center;
+  font-size: 12px;
+  line-height: 14px;
+  padding-bottom: 6px;
+}
+#wave {
+  text-align: center;
+  font-size: 15px;
+  color: #fff;
+  text-shadow: 0 2px 3px #000;
+  margin-top: 4px;
+}
+#res strong {
+  display: block;
+  font-size: 21px;
+  line-height: 1.15;
+  color: var(--grn);
+}
+/* 3-2-1 before customers return */
+#count {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  translate: -50% -50%;
+  font-size: 150px;
+  line-height: 1;
+  color: #ffe14d;
+  -webkit-text-stroke: 22px #4b1d12;
+  paint-order: stroke fill;
+  animation: count 1s both;
+}
+@keyframes count {
+  0% {
+    opacity: 0;
+    scale: 1.8;
+  }
+  20%,
+  70% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.7;
   }
 }

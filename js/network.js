@@ -11,7 +11,7 @@ const RTC = {
   },
   debug: 1,
 };
-const PRE = 'burgerdiner-coop-v1-',
+const PRE = 'burgerdiner-coop-v4-',
   Net = { peer: null, conns: new Map(), host: null, q: [], last: 0 };
 const msg = (t, ok) => {
   $('msg').textContent = t || '';
@@ -152,7 +152,6 @@ function onConn(c) {
     if (m.t === 'i') {
       p.inp.x = num(m.x);
       p.inp.z = num(m.z);
-      p.inp.e = m.e ? 1 : 0;
       p.ack = num(m.q, 1e12);
     } else if (m.t === 'a') {
       p.f = num(m.f, 1e4);
