@@ -4,6 +4,8 @@
 const Snd = {
   ctx: null,
   mute: false,
+  // slider positions, 0 to 100
+  vol: { master: 100, music: 100, fx: 100, cook: 60 },
   init() {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -13,7 +15,12 @@ const Snd = {
     if (!A) return;
     const c = (this.ctx = new A());
     this.out = c.createGain();
-    this.out.gain.value = this.mute ? 0 : 0.55;
+    this.bus = {};
+    for (const k of ['music', 'fx', 'cook']) {
+      this.bus[k] = c.createGain();
+      this.bus[k].connect(this.out);
+    }
+    this.applyVolume();
     const cp = c.createDynamicsCompressor();
     this.out.connect(cp);
     cp.connect(c.destination);
@@ -38,11 +45,11 @@ const Snd = {
     g.gain.value = 0;
     s.connect(fl);
     fl.connect(g);
-    g.connect(this.out);
+    g.connect(this.bus.cook);
     s.start(0, Math.random() * 2);
     return g;
   },
-  tone(f, d, ty = 'sine', v = 0.3, at = 0, f2) {
+  tone(f, d, ty = 'sine', v = 0.3, at = 0, f2, bus = 'fx') {
     const c = this.ctx;
     if (!c) return;
     const t = c.currentTime + at,
@@ -55,11 +62,11 @@ const Snd = {
     g.gain.linearRampToValueAtTime(v, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0008, t + d);
     o.connect(g);
-    g.connect(this.out);
+    g.connect(this.bus[bus]);
     o.start(t);
     o.stop(t + d + 0.02);
   },
-  hiss(d, f, v = 0.3, ty = 'bandpass', at = 0, q = 1, f2) {
+  hiss(d, f, v = 0.3, ty = 'bandpass', at = 0, q = 1, f2, bus = 'fx') {
     const c = this.ctx;
     if (!c) return;
     const t = c.currentTime + at,
@@ -75,7 +82,7 @@ const Snd = {
     g.gain.exponentialRampToValueAtTime(0.0008, t + d);
     s.connect(fl);
     fl.connect(g);
-    g.connect(this.out);
+    g.connect(this.bus[bus]);
     s.start(t, Math.random());
     s.stop(t + d);
   },
@@ -113,7 +120,7 @@ const Snd = {
         this.tone(130, 0.14, 'square', 0.07, 0.09);
         break;
       case 'sear':
-        this.hiss(0.8, 5200, 0.4, 'highpass');
+        this.hiss(0.8, 5200, 0.4, 'highpass', 0, 1, 0, 'cook');
         break;
       case 'built':
         this.jingle([880, 1320], 'sine', 0.18, 0.06);
@@ -184,7 +191,7 @@ const Snd = {
     s(this.siz, o.cook ? (0.05 + 0.035 * o.cook) * (0.75 + Math.random() * 0.5) : 0);
     s(this.fry, o.fry ? 0.2 + 0.1 * o.fry * Math.random() : 0);
     if (o.fry && Math.random() < 0.22)
-      this.tone(180 + Math.random() * 340, 0.05, 'sine', 0.09, 0, 500 + Math.random() * 300);
+      this.tone(180 + Math.random() * 340, 0.05, 'sine', 0.09, 0, 500 + Math.random() * 300, 'cook');
     if (o.fire && t > (this.al || 0)) {
       this.al = t + 0.62;
       this.tone(1180, 0.16, 'square', 0.07);
@@ -212,18 +219,29 @@ const Snd = {
           'triangle',
           0.17 * v,
           at,
+          0,
+          'music',
         );
       else {
-        for (const m of [1, th, 1.498]) this.tone(r * 2 * m, 0.1, 'triangle', 0.032 * v, at);
+        for (const m of [1, th, 1.498]) this.tone(r * 2 * m, 0.1, 'triangle', 0.032 * v, at, 0, 'music');
       }
-      this.hiss(0.04, 8000, (b % 4 === 2 ? 0.05 : 0.02) * v, 'highpass', at);
+      this.hiss(0.04, 8000, (b % 4 === 2 ? 0.05 : 0.02) * v, 'highpass', at, 1, 0, 'music');
       this.nt += b % 2 ? sw * 0.7 : sw * 1.3;
     }
   },
+  /* Squared, so the sliders feel even from quiet to loud. */
+  applyVolume() {
+    const g = (k) => (this.vol[k] / 100) ** 2;
+    if (this.ctx) {
+      this.out.gain.value = this.mute ? 0 : 0.55 * g('master');
+      for (const k in this.bus) this.bus[k].gain.value = g(k);
+    }
+    $('bSnd').innerHTML = this.mute || !this.vol.master ? '&#128263;' : '&#128266;';
+    $('bMute').textContent = this.mute ? 'Unmute' : 'Mute all';
+  },
   toggle() {
     this.mute = !this.mute;
-    if (this.out) this.out.gain.value = this.mute ? 0 : 0.55;
-    $('bSnd').innerHTML = this.mute ? '&#128263;' : '&#128266;';
+    this.applyVolume();
   },
 };
 const $ = (i) => document.getElementById(i);

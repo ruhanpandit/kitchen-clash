@@ -17,9 +17,16 @@
 </div>
 <div id="fx"><div id="count" class="hide"></div><div id="ban" class="hide"><img alt=""><div><div class="a"></div><div class="b"></div></div></div></div>
 <div id="touch" class="hide"><div id="stick"><i></i></div><button class="btn big" id="tA">USE</button><button class="btn" id="tD">DASH</button></div>
-<div id="corner"><button class="btn" id="bHelp">Help</button><button class="btn" id="bSnd" aria-label="Toggle sound">&#128266;</button><button class="btn" id="bCam" title="Rotate camera (C)">&#8635;</button></div>
+<div id="corner"><button class="btn" id="bHelp">Help</button><button class="btn" id="bSnd" aria-label="Sound settings" aria-expanded="false">&#128266;</button><button class="btn" id="bCam" title="Rotate camera (C)">&#8635;</button></div>
 <button class="btn hide" id="quit">Quit</button>
 
+<div id="sound" class="panel hide" role="group" aria-label="Sound settings">
+  <label><span>Master</span><input type="range" min="0" max="100" step="5" data-vol="master"><b></b></label>
+  <label><span>Music</span><input type="range" min="0" max="100" step="5" data-vol="music"><b></b></label>
+  <label><span>Effects</span><input type="range" min="0" max="100" step="5" data-vol="fx"><b></b></label>
+  <label><span>Cooking</span><input type="range" min="0" max="100" step="5" data-vol="cook"><b></b></label>
+  <button class="btn" id="bMute">Mute all</button>
+</div>
 <div id="menu" class="panel">
   <div id="logo"><img alt=""><span class="x">kitchen</span><span class="y">CLASH</span></div>
   <label for="nick">Nickname</label><input id="nick" maxlength="14" autocomplete="off" spellcheck="false">

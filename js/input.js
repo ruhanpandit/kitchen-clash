@@ -59,7 +59,10 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^(Space|Arrow)/.test(e.code) && G.mode !== 'demo') e.preventDefault();
   if (e.repeat) return;
-  if (e.code === 'Escape') help(false);
+  if (e.code === 'Escape') {
+    help(false);
+    soundPanel(false);
+  }
   if (e.code === 'KeyM') return Snd.toggle();
   if (e.code === 'KeyC') return turn();
   if (G.mode === 'demo' || G.help) return;

@@ -216,6 +216,51 @@ function save() {
     $('cols').append(b);
   });
 })();
+/* Sound panel. The game keeps running while it is open. */
+function soundPanel(on) {
+  $('sound').classList.toggle('hide', !on);
+  $('bSnd').setAttribute('aria-expanded', on);
+  if (!on && $('sound').contains(document.activeElement)) document.activeElement.blur();
+}
+(function () {
+  let s = {};
+  try {
+    s = JSON.parse(localStorage.bdSound || '{}') || {};
+  } catch (e) {}
+  for (const r of $('sound').querySelectorAll('input')) {
+    const k = r.dataset.vol,
+      show = () => {
+        r.style.setProperty('--v', r.value + '%');
+        r.nextElementSibling.textContent = r.value;
+      };
+    if (Number.isFinite(s[k])) Snd.vol[k] = clamp(s[k], 0, 100);
+    r.value = Snd.vol[k];
+    show();
+    r.oninput = () => {
+      Snd.vol[k] = +r.value;
+      if (k === 'master') Snd.mute = false;
+      Snd.applyVolume();
+      show();
+    };
+    // let go: remember it and play a sample
+    r.onchange = () => {
+      try {
+        localStorage.bdSound = JSON.stringify(Snd.vol);
+      } catch (e) {}
+      if (k === 'fx' || k === 'master') Snd.play(['cooked']);
+      if (k === 'cook') Snd.play(['sear']);
+    };
+    // give the keyboard back to the game after a drag
+    r.onpointerup = r.onpointercancel = () => r.blur();
+  }
+  Snd.applyVolume();
+  $('sound').onkeydown = (e) => {
+    if (e.key === 'Escape') soundPanel(false);
+  };
+  addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#sound, #bSnd')) soundPanel(false);
+  });
+})();
 $('bHost').onclick = () => hostGame(false);
 $('bSolo').onclick = () => hostGame(true);
 $('bJoin').onclick = joinGame;
@@ -227,7 +272,8 @@ $('bStart').onclick = $('bAgain').onclick = () => {
 };
 $('bHelp').onclick = () => help(!G.help);
 $('bHelpX').onclick = () => help(false);
-$('bSnd').onclick = () => Snd.toggle();
+$('bSnd').onclick = () => soundPanel($('sound').classList.contains('hide'));
+$('bMute').onclick = () => Snd.toggle();
 $('bCam').onclick = turn;
 $('quit').onclick = () => {
   for (const c of Net.conns.values()) if (c.open) c.send({ t: 'bye' });
