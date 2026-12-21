@@ -3,29 +3,41 @@
 
 /* A salad  B buns  M raw patties  G grill  F fryer  S soda  E extinguisher (decoration)
    T trash  V serving belt  s private storage  c plain counter  # corner  . floor */
-const MAP = ['#AVVVc#', 'B.....F', 'G.....F', 'G.....S', 'M.....E', '#ccssT#'];
+const MAP = ['#cAVVc#', 'B.....F', 'G.....F', 'G.....c', 'M.....S', '#cssTcE'];
 const W = MAP[0].length,
   H = MAP.length,
   OX = (W - 1) / 2,
   OZ = (H - 1) / 2;
 const BINS = { A: 'salad', B: 'bun', M: 'patty' }; // endless supplies
-const COLORS = ['#ff4d5e', '#ff9a2e', '#ffd43b', '#3ecf6b', '#28c3d4', '#4a7dff', '#a45cff', '#ff6fb7'];
+const COLORS = [
+  '#ff4d5e',
+  '#ff9a2e',
+  '#ffd43b',
+  '#3ecf6b',
+  '#28c3d4',
+  '#4a7dff',
+  '#a45cff',
+  '#ff6fb7',
+  '#2b2b33',
+];
 const RECIPES = [
   // name, items, first round, weight
-  ['Burger', ['burger'], 1, 4],
+  ['Burger', ['burger'], 1, 3],
+  ['Fries', ['fries'], 1, 4],
   ['Salad', ['salad'], 1, 1],
   ['Soda', ['soda'], 1, 1],
-  ['Fries', ['fries'], 2, 2],
-  ['Burger + Soda', ['burger', 'soda'], 3, 3],
-  ['Salad + Soda', ['salad', 'soda'], 4, 2],
-  ['Burger + Fries', ['burger', 'fries'], 5, 4],
-  ['Burger + Salad', ['burger', 'salad'], 6, 3],
-  ['Burger Combo', ['burger', 'fries', 'soda'], 8, 4],
-  ['Double Order', ['burger', 'burger'], 10, 3],
-  ['Date Night', ['burger', 'burger', 'fries'], 13, 3],
-  ['Big Combo', ['burger', 'fries', 'salad', 'soda'], 16, 3],
-  ['Family Feast', ['burger', 'burger', 'fries', 'fries', 'soda'], 24, 1.5],
-  ['Party Platter', ['burger', 'burger', 'burger', 'fries', 'fries', 'salad'], 34, 1],
+  ['Burger + Fries', ['burger', 'fries'], 3, 6],
+  ['Fries + Soda', ['fries', 'soda'], 3, 3],
+  ['Burger + Soda', ['burger', 'soda'], 4, 2],
+  ['Salad + Fries', ['salad', 'fries'], 5, 2],
+  ['Burger + Salad', ['burger', 'salad'], 6, 1.5],
+  ['Burger Combo', ['burger', 'fries', 'soda'], 6, 5],
+  ['Double Fries', ['fries', 'fries'], 7, 3],
+  ['Double Order', ['burger', 'burger'], 9, 1.5],
+  ['Date Night', ['burger', 'burger', 'fries', 'fries'], 12, 3],
+  ['Big Combo', ['burger', 'fries', 'salad', 'soda'], 13, 3],
+  ['Family Feast', ['burger', 'burger', 'fries', 'fries', 'soda'], 18, 1.5],
+  ['Party Platter', ['burger', 'burger', 'fries', 'fries', 'fries', 'salad'], 25, 1],
 ];
 const PRICE = { burger: 6, fries: 4, salad: 3, soda: 3 };
 
@@ -36,32 +48,25 @@ const MAX_LOST = 3; // lost customers before the game ends
 const TEAM = {
   // by number of players: how big waves are, and how much longer customers wait
   1: { size: 0.58, wait: 1.25 },
-  2: { size: 0.8, wait: 1.1 },
-  3: { size: 1.25, wait: 1 },
-  4: { size: 1.5, wait: 1 },
+  2: { size: 0.8, wait: 1 },
+  3: { size: 1.25, wait: 0.88 },
+  4: { size: 1.5, wait: 0.84 },
 };
+/* Climbs quickly, levels off toward PLATEAU_END, then every round gets drastically harder. */
+const PLATEAU_END = 45;
 function roundPlan(round, players, wave = 0) {
   const team = TEAM[clamp(players, 1, 4)];
   const final = round >= LAST_ROUND;
-  let wait = 21 + 39 * Math.exp(-(round - 1) / 15); // seconds of patience, before extra per item
-  let perItem = 5 + 5 * Math.exp(-(round - 1) / 20);
-  if (round > 34) {
-    // from here on, even great teams start to crack; 45+ is meant to finish them off
-    const squeeze =
-      Math.pow(0.895, round - 34) *
-      Math.pow(0.88, Math.max(0, round - 44)) *
-      (final ? Math.pow(0.9, wave) : 1);
-    wait *= squeeze;
-    perItem *= squeeze;
-  }
+  const ramp = 1 - Math.exp(-(round - 1) / 11); // 0 in round 1, about 0.8 by round 20, 0.98 by round 45
+  const over = Math.max(0, round - PLATEAU_END) + (final ? wave * 0.5 : 0);
+  const squeeze = Math.pow(0.78, over);
+  const wait = (60 - 44 * ramp) * squeeze; // seconds of patience, before extra per item
+  const perItem = (10 - 6 * ramp) * squeeze;
   return {
-    waves: final ? Infinity : Math.min(2 + Math.floor(round / 6), 6),
-    size: Math.max(
-      1,
-      Math.round((1 + Math.min(round, 20) * 0.15 + Math.max(0, round - 20) * 0.025) * team.size),
-    ), // customers per wave
+    waves: final ? Infinity : Math.min(2 + Math.floor(round / 5), 6),
+    size: Math.max(1, Math.round((1 + 3.4 * ramp + over * 0.4) * team.size)), // customers per wave
     patience: (items) => (wait + perItem * items) * team.wait,
-    burn: Math.max(6, 12 - round * 0.15), // seconds before finished food catches fire
+    burn: 12 - 6 * ramp, // seconds before finished food catches fire
   };
 }
 const TILES = [];

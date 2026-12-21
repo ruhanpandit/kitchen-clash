@@ -16,8 +16,6 @@ class Sim {
     this.reset();
   }
   reset() {
-    // it: item on the tile, p: cooking progress or soda cooldown. Burnt food on a tile is on fire.
-    this.tl = TILES.map(() => ({ it: null, p: 0 }));
     this.od = [];
     this.oid = 1;
     this.money = 0;
@@ -41,6 +39,9 @@ class Sim {
     p.f = 0;
     p.cd = 0;
     p.hold = null;
+    // Grills, fryers, soda and storage are private: everyone has their own set at the same spots.
+    // it: item on the station, p: cooking progress or soda cooldown. Burnt food is on fire.
+    p.tl = TILES.map(() => ({ it: null, p: 0 }));
     p.sto = Array(STORAGE_SLOTS).fill(null);
     p.st = { money: 0, cook: 0, fry: 0, grab: 0, serve: 0, burn: 0, bump: 0 };
   }
@@ -125,7 +126,7 @@ class Sim {
     const needs = (o) => RECIPES[o.r][1].findIndex((q, i) => q === k && !o.got[i]);
     const o = this.od.filter((o) => needs(o) >= 0).sort((a, b) => a.t - b.t)[0];
     if (!o) {
-      this.ev.push(['wrong', p.id]);
+      this.tell(p, ['wrong']);
       return;
     }
     const slot = needs(o);
@@ -159,15 +160,20 @@ class Sim {
 
   /* ---- using stations ---- */
   deny(p) {
-    this.ev.push(['deny', p.id]);
+    this.tell(p, ['deny']);
+  }
+  /* An event only this player should see and hear. */
+  tell(p, e) {
+    e.to = p.id;
+    this.ev.push(e);
   }
   give(p, k) {
     p.hold = k ? { k } : null;
-    this.ev.push([k ? 'pick' : 'put', p.x, p.z]);
+    this.tell(p, [k ? 'pick' : 'put', p.x, p.z]);
   }
   press(p, ti) {
     const T = TILES[ti],
-      t = T && this.tl[ti],
+      t = T && p.tl[ti],
       h = p.hold && p.hold.k;
     if (!T || boxDist(T, p.x, p.z) > 1.5) return; // also rejects far-away targets from clients
     const bin = BINS[T.k];
@@ -188,7 +194,7 @@ class Sim {
           t.p = 0;
           p.hold = null;
           p.st.cook++;
-          this.ev.push(['sear', T.x, T.z]);
+          this.tell(p, ['sear', T.x, T.z]);
           return;
         }
         if (t.it.k === 'patty') return this.deny(p);
@@ -203,7 +209,7 @@ class Sim {
           t.it = { k: 'frying' };
           t.p = 0;
           p.st.fry++;
-          this.ev.push(['sear', T.x, T.z]);
+          this.tell(p, ['sear', T.x, T.z]);
           return;
         }
         if (h || t.it.k === 'frying') return this.deny(p);
@@ -216,7 +222,7 @@ class Sim {
         p.st.grab++;
         t.p = 1;
         this.give(p, 'soda');
-        this.ev.push(['pour', T.x, T.z]);
+        this.tell(p, ['pour', T.x, T.z]);
         return;
       case 's': {
         const s = p.sto[T.slot];
@@ -227,7 +233,7 @@ class Sim {
         }
         p.sto[T.slot] = p.hold; // store, take, or swap
         p.hold = s;
-        this.ev.push([s ? 'pick' : 'put', p.x, p.z]);
+        this.tell(p, [s ? 'pick' : 'put', p.x, p.z]);
         return;
       }
       case 'T':
@@ -242,17 +248,7 @@ class Sim {
   }
   build(p) {
     p.hold = { k: 'burger' };
-    this.ev.push(['built', p.x, p.z]);
-  }
-
-  /* Food left too long burns and catches fire. Whoever is nearest gets the blame. */
-  burn(T) {
-    this.tl[T.i].it = { k: T.k === 'G' ? 'patty_b' : 'fries_b' };
-    this.ev.push(['burn', T.x, T.z]);
-    const near = [...this.pl.values()].sort(
-      (a, b) => Math.hypot(a.x - T.x, a.z - T.z) - Math.hypot(b.x - T.x, b.z - T.z),
-    )[0];
-    if (near) near.st.burn++;
+    this.tell(p, ['built', p.x, p.z]);
   }
 
   /* ---- one 60 Hz step ---- */
@@ -301,19 +297,24 @@ class Sim {
     collide(b);
   }
   stepStations() {
-    const bt = this.plan().burn;
-    for (const T of TILES) {
-      const t = this.tl[T.i];
-      if (T.k === 'S' && t.p > 0) t.p = Math.max(0, t.p - DT / SODA_COOLDOWN);
-      if (!COOK_TIME[T.k] || !t.it || t.it.k.endsWith('_b')) continue;
-      // progress 0..1 cooks, 1..2 burns
-      t.p += DT / (t.p < 1 ? COOK_TIME[T.k] : bt);
-      if (t.p >= 1 && (t.it.k === 'patty' || t.it.k === 'frying')) {
-        t.it = { k: T.k === 'G' ? 'patty_c' : 'fries' };
-        this.ev.push(['cooked', T.x, T.z]);
+    const burn = this.plan().burn;
+    for (const p of this.pl.values())
+      for (const T of TILES) {
+        const t = p.tl[T.i];
+        if (T.k === 'S' && t.p > 0) t.p = Math.max(0, t.p - DT / SODA_COOLDOWN);
+        if (!COOK_TIME[T.k] || !t.it || t.it.k.endsWith('_b')) continue;
+        // progress 0..1 cooks, 1..2 burns
+        t.p += DT / (t.p < 1 ? COOK_TIME[T.k] : burn);
+        if (t.p >= 1 && (t.it.k === 'patty' || t.it.k === 'frying')) {
+          t.it = { k: T.k === 'G' ? 'patty_c' : 'fries' };
+          this.tell(p, ['cooked', T.x, T.z]);
+        }
+        if (t.p >= 2) {
+          t.it = { k: T.k === 'G' ? 'patty_b' : 'fries_b' };
+          p.st.burn++;
+          this.tell(p, ['burn', T.x, T.z]);
+        }
       }
-      if (t.p >= 2) this.burn(T);
-    }
   }
   stepShift() {
     if (this.ph === 'prep') {
@@ -389,7 +390,7 @@ class Sim {
     this.ev.push(['over']);
   }
 
-  /* What everyone may see. Storage is private, so it is only added by snapFor(). */
+  /* What everyone may see. Each player's own stations and storage are added by snapFor(). */
   snap() {
     const r = (v) => Math.round(v * 1000) / 1000;
     return {
@@ -404,7 +405,6 @@ class Sim {
       cb: this.combo,
       mu: this.mult(),
       od: this.od.map((o) => [o.id, o.r, r(o.t), r(o.T), o.got]),
-      tl: this.tl.map((t, i) => [i, t.it, r(t.p)]).filter((a) => a[1] || a[2]),
       pl: [...this.pl.values()].map((p) => ({
         id: p.id,
         name: p.name,
@@ -423,7 +423,12 @@ class Sim {
     };
   }
   snapFor(id, base = this.snap()) {
-    const p = this.pl.get(id);
-    return { ...base, sto: p ? p.sto : [] };
+    const p = this.pl.get(id),
+      r = (v) => Math.round(v * 1000) / 1000;
+    return {
+      ...base,
+      sto: p ? p.sto : [],
+      tl: p ? p.tl.map((t, i) => [i, t.it, r(t.p)]).filter((a) => a[1] || a[2]) : [],
+    };
   }
 }

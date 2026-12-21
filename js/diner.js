@@ -150,6 +150,7 @@ const views = [];
     scene.add(m);
   }
   // serving belt + pass-through frame
+  const BELT = TILES.filter((T) => T.k === 'V').reduce((a, T, i, all) => a + T.x / all.length, 0);
   beltT = tex(128, 64, (g, w, h) => {
     g.fillStyle = '#3b3f4b';
     g.fillRect(0, 0, w, h);
@@ -166,9 +167,9 @@ const views = [];
     }
   });
   beltT.wrapS = THREE.RepeatWrapping;
-  beltT.repeat.set(3, 1);
+  beltT.repeat.set(2, 1);
   const bl = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.96, 0.74),
+    new THREE.PlaneGeometry(1.96, 0.74),
     new THREE.MeshStandardMaterial({
       map: beltT,
       emissive: '#ffffff',
@@ -178,16 +179,16 @@ const views = [];
     }),
   );
   bl.rotation.x = -Math.PI / 2;
-  bl.position.set(0, Y + 0.075, -OZ);
+  bl.position.set(BELT, Y + 0.075, -OZ);
   bl.receiveShadow = true;
   scene.add(bl);
-  add(st, rbox(3, 0.07, 0.94, 0.08, 0.02), mat('#c9d4dc', steel), 0, Y, -OZ);
+  add(st, rbox(2, 0.07, 0.94, 0.08, 0.02), mat('#c9d4dc', steel), BELT, Y, -OZ);
   for (const s of [-1, 1]) {
-    add(st, cyl(0.06, 0.06, 2.5), mat('#dfe7ec', steel), s * 1.62, 2.05, -OZ - 0.36);
-    const m = add(st, sph(0.09), '#ffc21f', s * 1.62, 3.32, -OZ - 0.36);
-    const sh = add(st, cyl(0.05, 0.16, 0.15), RED, s * 0.9, 3.0, -OZ - 0.36);
+    add(st, cyl(0.06, 0.06, 2.5), mat('#dfe7ec', steel), BELT + s * 1.12, 2.05, -OZ - 0.36);
+    const m = add(st, sph(0.09), '#ffc21f', BELT + s * 1.12, 3.32, -OZ - 0.36);
+    const sh = add(st, cyl(0.05, 0.16, 0.15), RED, BELT + s * 0.55, 3.0, -OZ - 0.36);
   }
-  add(st, rbox(3.5, 0.1, 0.12, 0.03, 0.02), RED, 0, 3.14, -OZ - 0.36);
+  add(st, rbox(2.5, 0.1, 0.12, 0.03, 0.02), RED, BELT, 3.14, -OZ - 0.36);
   const bell = new THREE.Group();
   add(bell, cyl(0.13, 0.14, 0.03), '#3a2a20', 0, 0.015);
   add(
@@ -353,17 +354,17 @@ const views = [];
     g.shadowBlur = 34;
     g.strokeStyle = '#ff4d92';
     g.lineWidth = 12;
-    g.strokeText('CHEF SHOWDOWN', w / 2, h / 2);
+    g.strokeText('KITCHEN CLASH', w / 2, h / 2);
     g.shadowBlur = 0;
     g.fillStyle = '#fff3c9';
-    g.fillText('CHEF SHOWDOWN', w / 2, h / 2);
+    g.fillText('KITCHEN CLASH', w / 2, h / 2);
   });
   const s = new THREE.Mesh(
     new THREE.PlaneGeometry(6.4, 1.25),
     new THREE.MeshBasicMaterial({ map: sg, transparent: true }),
   );
-  s.position.set(0, 0.46, OZ + 0.53);
-  s.scale.setScalar(0.5);
+  s.position.set(-1.15, 0.46, OZ + 0.53);
+  s.scale.setScalar(0.43);
   scene.add(s);
   // dynamic slots
   for (const T of TILES) {

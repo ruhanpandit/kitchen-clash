@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Chef Showdown</title>
+<title>Kitchen Clash</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <canvas id="c"></canvas><div id="vig"></div>
-<div id="world"></div>
+<div id="world"></div><div id="podium"></div>
 <div id="hud" class="hide">
   <div id="tix"></div>
   <div id="bank"><div id="money">$0</div><div id="hearts"><i class="on">&#9829;</i><i class="on">&#9829;</i><i class="on">&#9829;</i></div><div id="lost"></div><div id="dayl">ROUND 1</div><div id="wave"></div><div id="combo"></div></div>
@@ -21,13 +21,12 @@
 <button class="btn hide" id="quit">Quit</button>
 
 <div id="menu" class="panel">
-  <div id="logo"><img alt=""><span class="x">chef</span><span class="y">SHOWDOWN</span></div>
+  <div id="logo"><img alt=""><span class="x">kitchen</span><span class="y">CLASH</span></div>
   <label for="nick">Nickname</label><input id="nick" maxlength="14" autocomplete="off" spellcheck="false">
   <label>Chef hat color</label><div id="cols"></div>
   <div class="row"><button class="btn big" id="bHost">Create Kitchen</button></div>
   <div class="row"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Kitchen code"><button class="btn" id="bJoin">Join</button><button class="btn" id="bSolo">Solo</button></div>
   <div id="msg" role="status"></div>
-  <div class="sub">Fan-made tribute, not affiliated with Mojiworks</div>
 </div>
 <div id="lobby" class="panel hide">
   <div class="sub">KITCHEN CODE</div><div id="lcode"></div><div class="sub" id="lsub"></div>
@@ -36,15 +35,15 @@
   <div class="sub" style="margin-top:12px">Warm up while you wait. Nothing you do in here counts.</div>
 </div>
 <div id="help" class="panel hide">
-  <h2>How to play Chef Showdown</h2>
+  <h2>How to play Kitchen Clash</h2>
   <p><kbd>WASD</kbd> / arrows move &nbsp; <kbd>E</kbd> or <kbd>Space</kbd> use &nbsp; <kbd>Shift</kbd> dash &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>M</kbd> mute</p>
   <ul>
   <li><b>Burger:</b> put a raw patty on a grill. When it shows a check, pick it up and take it to the buns.</li>
   <li><b>Fries:</b> use an empty fryer to start a batch, then grab them when they are done.</li>
   <li><b>Salad:</b> ready to go, take as many as you like.</li>
-  <li><b>Soda:</b> ready to go, but the machine needs 10 seconds to pour the next one.</li>
+  <li><b>Soda:</b> ready to go, but your machine needs 10 seconds to pour the next one.</li>
   <li><b>Serve:</b> bring items to the glowing belt one at a time. Each one is checked off the ticket, and you earn the money for what you serve.</li>
-  <li><b>Storage:</b> the two yellow trays at the front are yours. Everyone uses the same trays, but you only see your own items.</li>
+  <li><b>Your own kitchen:</b> grills, fryers, the soda machine and the two yellow storage trays are private. Everyone uses the same spots, but you only see and use your own.</li>
   <li><b>Fire:</b> food left cooking too long catches fire. Grab it with empty hands to put the fire out, then throw it in the green bin.</li>
   <li><b>Waves:</b> customers come in groups that get bigger and less patient every round. Lose 3 customers and the game is over.</li></ul>
   <div class="row"><button class="btn" id="bHelpX">Got it</button></div>

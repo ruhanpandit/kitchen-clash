@@ -1,4 +1,4 @@
-# Chef Showdown
+# Kitchen Clash
 
 Open `index.html` in Chrome or Edge, or drag this whole folder onto Netlify. There is no build step, but the page needs the `css` and `js` folders beside it.
 

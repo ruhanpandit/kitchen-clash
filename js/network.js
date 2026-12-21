@@ -11,7 +11,7 @@ const RTC = {
   },
   debug: 1,
 };
-const PRE = 'burgerdiner-coop-v4-',
+const PRE = 'kitchenclash-v1-',
   Net = { peer: null, conns: new Map(), host: null, q: [], last: 0 };
 const msg = (t, ok) => {
   $('msg').textContent = t || '';

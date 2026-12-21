@@ -6,6 +6,7 @@ let acc = 0,
   lastT = performance.now(),
   sentS = '',
   sinceSend = 0;
+const eventsFor = (list, id) => list.filter((e) => !e.to || e.to === id);
 function tick(now) {
   let dt = Math.min((now - lastT) / 1000, 0.3);
   lastT = now;
@@ -53,7 +54,7 @@ function tick(now) {
     const base = G.sim.snap();
     G.view = G.sim.snapFor(G.my, base);
     if (ev.length) {
-      if (G.mode === 'host') events(ev);
+      if (G.mode === 'host') events(eventsFor(ev, G.my));
       if (Net.conns.size) Net.q.push(...ev);
     }
     netAcc += dt;
@@ -66,7 +67,7 @@ function tick(now) {
           c.drop();
           continue;
         }
-        if (c.open) c.send({ t: 's', v: G.sim.snapFor(id, base), e });
+        if (c.open) c.send({ t: 's', v: G.sim.snapFor(id, base), e: eventsFor(e, id) });
       }
     }
   } else {
@@ -201,7 +202,7 @@ function save() {
   try {
     s = JSON.parse(localStorage.bd || '{}');
   } catch (e) {}
-  G.color = COLORS.includes(s.c) ? s.c : COLORS[(Math.random() * 8) | 0];
+  G.color = COLORS.includes(s.c) ? s.c : COLORS[(Math.random() * COLORS.length) | 0];
   $('nick').value = cleanName(s.n || 'Chef ' + ((10 + Math.random() * 89) | 0));
   COLORS.forEach((c, i) => {
     const b = document.createElement('button');

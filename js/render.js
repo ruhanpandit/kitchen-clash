@@ -481,6 +481,7 @@ function hud(v) {
 function podium(v, over, dt) {
   if (!over) {
     if (podV.length) {
+      for (const c of podV) c.np.remove();
       podC.clear();
       podV = [];
     }
@@ -491,6 +492,8 @@ function podium(v, over, dt) {
       const c = chefM(p.color);
       c.g.position.set([0, -1.75, 1.75, 3.4][i], [1.5, 1, 0.7, 0.35][i], 0);
       podC.add(c.g);
+      c.np = el('np', $('podium'));
+      c.np.textContent = p.name;
       podV.push(c);
     });
   podV.forEach((c, i) => {
@@ -499,6 +502,7 @@ function podium(v, over, dt) {
       h.position.set((k ? 1 : -1) * 0.4, i < 2 ? 0.95 + Math.sin(T0 * 9 + k) * 0.08 : 0.5, 0.1),
     );
     c.b.rotation.z = Math.sin(T0 * 4 + i) * 0.08;
+    pin(c.np, 70 + c.g.position.x, c.g.position.y + 2.05, 0, 0.5);
   });
   if (Math.random() < dt * 22)
     part(70 + J(10), 6, J(4), {
@@ -542,7 +546,6 @@ function cash(x, z, t, col) {
 }
 function events(L) {
   for (const e of L) {
-    if ((e[0] === 'deny' || e[0] === 'wrong') && e[1] !== G.my) continue;
     if (e[0] === 'dash' && e[1] === G.my) continue;
     Snd.play(e);
     const x = e[1],

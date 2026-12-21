@@ -47,13 +47,15 @@ canvas#c {
   );
 }
 #fx,
+#podium,
 #world {
   position: fixed;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
 }
-#world > * {
+#world > *,
+#podium > * {
   position: absolute;
   left: 0;
   top: 0;
@@ -867,4 +869,13 @@ input:focus {
     opacity: 0;
     scale: 0.7;
   }
+}
+/* nine hat colors on one row */
+#cols {
+  gap: 4px;
+}
+#cols button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
 }
