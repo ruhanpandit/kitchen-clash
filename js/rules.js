@@ -43,7 +43,7 @@ const PRICE = { burger: 6, fries: 4, salad: 3, soda: 3 };
 
 /* ---- Difficulty. Everything that makes a round harder is here. ---- */
 const LAST_ROUND = 50; // its waves never stop, so nobody gets past it
-const BREATHER = 8; // quiet seconds between waves, and between rounds
+const BREATHER = 8; // quiet seconds between rounds
 const MAX_LOST = 3; // lost customers before the game ends
 const TEAM = {
   // by number of players: how big waves are, and how much longer customers wait

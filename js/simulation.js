@@ -66,12 +66,6 @@ class Sim {
     this.ph = 'break';
     this.tm = 3; // straight into the 3-2-1
   }
-  /* Seconds left of the breather, or 0 when there is none. */
-  untilNext() {
-    if (this.ph === 'break') return this.tm;
-    const quiet = this.ph === 'play' && this.wave > 0 && !this.od.length && !this.queue;
-    return quiet ? Math.max(0, this.next) : 0;
-  }
   plan() {
     return roundPlan(this.round, this.pl.size || 1, this.wave);
   }
@@ -79,14 +73,12 @@ class Sim {
     if (this.wave) this.round++; // wave is 0 only before the very first round
     this.wave = 0;
     this.queue = 0;
-    this.next = 0;
     this.ev.push(['round', this.round]);
   }
   beginWave() {
     const plan = this.plan();
     this.wave++;
     this.queue += plan.size;
-    this.next = BREATHER;
     this.arrive = 0;
     if (plan.waves > 1) this.ev.push(['wave', this.wave]);
   }
@@ -327,9 +319,8 @@ class Sim {
       }
     } else if (this.ph === 'play') {
       const plan = this.plan();
-      // once a wave is fully dealt with, count down the breather, then send the next one
-      if (!this.queue && !this.od.length && this.wave < plan.waves && (this.next -= DT) <= 0)
-        this.beginWave();
+      // the next wave walks in as soon as the last one is dealt with
+      if (!this.queue && !this.od.length && this.wave < plan.waves) this.beginWave();
       // a wave walks in one after another, half a second apart
       if (this.queue > 0 && this.od.length < 8 && (this.arrive -= DT) <= 0) {
         this.arrive = 0.5;
@@ -398,7 +389,7 @@ class Sim {
       tm: r(this.tm),
       rd: this.round,
       wv: this.wave,
-      nx: r(this.untilNext()),
+      nx: this.ph === 'break' ? r(this.tm) : 0,
       wn: this.round >= LAST_ROUND ? 0 : this.plan().waves,
       m: this.money,
       s: this.strikes,
