@@ -1083,3 +1083,78 @@ input:focus {
     margin: auto auto 0;
   }
 }
+/* compact start panel, so it fits without scrolling */
+#menu {
+  width: min(380px, 94vw);
+  max-height: 98vh;
+  padding: 14px 22px 12px;
+}
+#menu #logo {
+  margin: 0 0 8px;
+}
+#menu #logo img {
+  width: 82px;
+  margin: -6px auto -10px;
+}
+#menu #logo .x {
+  font-size: 37px;
+  -webkit-text-stroke-width: 8px;
+}
+#menu #logo .y {
+  font-size: 33px;
+  -webkit-text-stroke-width: 8px;
+  margin-top: 5px;
+}
+#menu #sign {
+  width: 146px;
+  margin: 0 auto 2px;
+}
+#menu label {
+  font-size: 13px;
+  margin: 5px 2px 3px;
+}
+#menu input {
+  font-size: 16px;
+  padding: 5px 12px;
+}
+#menu #code {
+  width: 138px;
+  padding: 5px 4px;
+  letter-spacing: 2px;
+}
+#menu #cols button {
+  width: 30px;
+  height: 30px;
+}
+#menu .row {
+  margin-top: 9px;
+}
+#menu .btn {
+  font-size: 15px;
+  padding: 6px 18px;
+}
+#menu .btn.big {
+  font-size: 18px;
+  padding: 8px 26px;
+}
+#menu #msg {
+  min-height: 18px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+#menu .sub {
+  font-size: 11px;
+}
+/* short screens, like a phone on its side: logo on the left, form on the right */
+@media (max-height: 590px) and (min-width: 560px) {
+  #menu {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    align-items: center;
+    column-gap: 20px;
+    width: min(620px, 94vw);
+  }
+  #menu .sub {
+    grid-column: 1 / 3;
+  }
+}
