@@ -68,3 +68,29 @@ function chefM(color, cust) {
   h.position.set(0, 0.56, 0.56);
   return { g, b, h, hands, feet, s: '', ph: 0 };
 }
+/* The Big Boss: a customer in a dark suit, red tie and sunglasses. */
+function bossM() {
+  const c = chefM('#f3c39b', 2),
+    b = c.b;
+  b.children[0].material = mat('#23262f'); // suit
+  add(b, sph(0.2), '#ffffff', 0, 0.6, 0.15, [0.62, 0.9, 0.95]); // shirt
+  add(b, rbox(0.07, 0.24, 0.03, 0.02, 0.01), '#d3212f', 0, 0.4, 0.33); // tie
+  add(b, sph(0.04), '#d3212f', 0, 0.655, 0.32);
+  for (const s of [-1, 1]) {
+    const lapel = add(b, rbox(0.1, 0.27, 0.03, 0.02, 0.01), '#343947', s * 0.125, 0.4, 0.292);
+    lapel.rotation.set(0, s * 0.42, s * 0.3);
+    add(b, rbox(0.17, 0.1, 0.04, 0.03, 0.015), '#101116', s * 0.105, 0.83, 0.31).rotation.y = s * 0.2;
+  }
+  add(b, rbox(0.08, 0.025, 0.03, 0.01, 0.01), '#101116', 0, 0.885, 0.335);
+  add(
+    b,
+    geo('bosshair', () => new THREE.SphereGeometry(0.34, 18, 10, 0, 6.3, 0, 1.05)),
+    '#2a1d18',
+    0,
+    0.86,
+    -0.035,
+  );
+  c.big = 1.6;
+  c.g.scale.set(1.8, c.big, 1.75);
+  return c;
+}

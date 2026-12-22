@@ -99,7 +99,6 @@ function render(v, dt) {
   const so = { cook: 0, fry: 0, fire: 0, play: v.ph === 'play' };
   const tv = [];
   for (const t of v.tl) tv[t[0]] = t;
-  beltT.offset.x = (-T0 * 0.7) % 1;
   for (const r of rings.values()) r.on = 0;
   for (const q of views) {
     const T = q.T,
@@ -207,8 +206,8 @@ function render(v, dt) {
     let df = s.f - c.f;
     df = Math.atan2(Math.sin(df), Math.cos(df));
     c.f += df * (1 - Math.exp(-22 * dt));
-    const vx = mine && G.b ? G.b.vx + G.b.kx : p.vx,
-      vz = mine && G.b ? G.b.vz + G.b.kz : p.vz,
+    const vx = mine && G.b ? G.b.vx : p.vx,
+      vz = mine && G.b ? G.b.vz : p.vz,
       sp = Math.hypot(vx, vz);
     c.ph += dt * Math.min(sp, 7) * 3.4;
     const w = Math.min(sp / 4, 1),
@@ -218,7 +217,7 @@ function render(v, dt) {
     c.g.rotation.y = c.f;
     c.b.position.y = Math.abs(S) * 0.09 * w + Math.sin(T0 * 3 + c.x) * 0.008;
     c.b.rotation.z = S * 0.09 * w;
-    c.b.rotation.x = 0.05 * w + (sp > 7 ? 0.28 : 0);
+    c.b.rotation.x = 0.05 * w;
     c.feet[0].position.set(-0.14, 0.06 + Math.max(0, S) * 0.12 * w, 0.02 + Math.cos(c.ph) * 0.17 * w);
     c.feet[1].position.set(0.14, 0.06 + Math.max(0, -S) * 0.12 * w, 0.02 - Math.cos(c.ph) * 0.17 * w);
     if (p.h && p.h.k !== c.hk) {
@@ -235,17 +234,6 @@ function render(v, dt) {
       if (hold) m.position.set(s * 0.27, 0.57, 0.42);
       else m.position.set(s * 0.37, 0.5 + S * s * 0.04 * w, 0.06 - S * s * 0.2 * w);
     });
-    if (sp > 6.5 && Math.random() < 0.5)
-      part(c.x, 0.1, c.z, {
-        c: '#ffffff',
-        vx: J(0.6),
-        vz: J(0.6),
-        vy: 0.4,
-        s0: 0.2,
-        s1: 0.4,
-        l: 0.4,
-        a: 0.6,
-      });
     pin(c.np, c.x, 2.02, c.z, 0.5);
     if (mine) {
       me0.position.set(c.x, 0.03, c.z);
@@ -264,7 +252,7 @@ function render(v, dt) {
   hl.visible = false;
   let ht = '';
   if (mp && G.b && !over) {
-    const i = findTarget(G.b);
+    const i = goal && goal.i >= 0 ? goal.i : findTarget(G.b); // a tapped station wins
     if (i >= 0) {
       const T = TILES[i];
       ht = hint(T, tv[i] || E0, mp.h && mp.h.k, v.sto && v.sto[T.slot]);
@@ -276,12 +264,19 @@ function render(v, dt) {
       if (ht) pin(hintE, T.x, 0.95, T.z + 0.75, 0);
     }
   }
+  tapM.visible = !!goal && goal.i < 0 && !!mp;
+  if (tapM.visible) {
+    tapM.position.x = goal.x;
+    tapM.position.z = goal.z;
+    tapM.scale.setScalar(1 + Math.sin(T0 * 10) * 0.12);
+  }
   hintE.style.display = ht ? '' : 'none';
   if (ht && hintE.t !== ht) {
     hintE.t = ht;
     hintE.lastChild.textContent = ht;
   }
   customers(v, dt);
+  sitting();
   hud(v);
   podium(v, over, dt);
   if (views.bell.p > 0) {
@@ -334,16 +329,32 @@ function hint(T, [, it, p], h, own) {
   }
   return '';
 }
+/* The regulars in the left booth: name tags and a little movement. */
+for (const c of regulars) {
+  c.np = el('np seat');
+  c.np.textContent = c.name;
+}
+function sitting() {
+  regulars.forEach((c, i) => {
+    c.b.position.y = Math.sin(T0 * 2 + i * 2) * 0.012;
+    c.b.rotation.x = 0.12 + Math.sin(T0 * 0.9 + i * 1.7) * 0.04; // looking down at the table
+    c.b.rotation.y = Math.sin(T0 * 0.6 + i * 2.1) * 0.12;
+    pin(c.np, c.g.position.x + c.tag, 2.12, c.g.position.z, 0.5);
+  });
+}
 function customers(v, dt) {
   const L = v.od,
     ids = new Set(L.map((o) => o[0]));
   L.forEach((o, i) => {
     let c = custs.get(o[0]);
     if (!c) {
-      c = chefM(
-        ['#ffd9b3', '#c98f5f', '#8a5a3a', '#f3c39b', '#b7e08c', '#e6a6d8'][(o[0] * 7) % 6],
-        ((o[0] * 3) % 11) + 1,
-      );
+      c =
+        o[1] === BOSS
+          ? bossM()
+          : chefM(
+              ['#ffd9b3', '#c98f5f', '#8a5a3a', '#f3c39b', '#b7e08c', '#e6a6d8'][(o[0] * 7) % 6],
+              ((o[0] * 3) % 11) + 1,
+            );
       c.g.position.set(o[0] % 2 ? -0.6 : 0.6, 0, -9.8);
       c.e = el('mood');
       c.m = document.createTextNode('');
@@ -353,7 +364,7 @@ function customers(v, dt) {
       custs.set(o[0], c);
     }
     c.tx = (i - (L.length - 1) / 2) * Math.min(1.3, 5.6 / L.length);
-    c.tz = -OZ - 1.1 - (L.length > 4 && i % 2 ? 0.75 : 0); // big waves stand in two rows
+    c.tz = -OZ - 1.1 - (L.length > 4 && i % 2 ? 0.75 : 0) - (c.big ? 0.7 : 0); // big waves stand in two rows
     const f = o[2] / o[3],
       m = f > 0.55 ? '\u{1F60A}' : f > 0.25 ? '\u{1F610}' : '\u{1F621}';
     if (c.m.data !== m) c.m.data = m;
@@ -400,7 +411,7 @@ function customers(v, dt) {
         ? Math.abs(Math.sin(T0 * 12)) * 0.3
         : 0;
     c.b.rotation.z = !c.out && c.f < 0.25 ? Math.sin(T0 * 30) * 0.05 : w ? Math.sin(c.ph) * 0.08 : 0;
-    pin(c.e, g.x, 1.45, g.z, 1);
+    pin(c.e, g.x, 1.45 * (c.big || 1), g.z, 1);
   }
 }
 let hs = '';
@@ -424,6 +435,11 @@ function countdown(v) {
 }
 function hud(v) {
   countdown(v);
+  const two = (n) => String(n).padStart(2, '0'),
+    s = v.ck || 0,
+    hr = Math.floor(s / 3600),
+    mn = Math.floor(s / 60) % 60;
+  setText($('clock'), (hr ? hr + ':' + two(mn) : mn) + ':' + two(s % 60));
   $('hud').classList.toggle('hide', G.mode === 'demo' || v.ph === 'lobby' || v.ph === 'over');
   setText($('money'), '$' + v.m);
   setText($('dayl'), 'ROUND ' + v.rd);
@@ -444,7 +460,7 @@ function hud(v) {
     ids.add(id);
     let k = tix.get(id);
     if (!k) {
-      k = el('tk', $('tix'));
+      k = el(r === BOSS ? 'tk boss' : 'tk', $('tix'));
       const q = RECIPES[r];
       const n = el('nm', k);
       n.textContent = q[0];
@@ -545,7 +561,6 @@ function cash(x, z, t, col) {
 }
 function events(L) {
   for (const e of L) {
-    if (e[0] === 'dash' && e[1] === G.my) continue;
     Snd.play(e);
     const x = e[1],
       z = e[2];
@@ -587,12 +602,14 @@ function events(L) {
         G.shake = 0.18;
         burst(x, 1.2, z, ['#ff7a1a', '#ffc52e', '#333'], 16, 4);
         break;
-      case 'bump':
-        burst(x, 0.8, z, ['#fff', '#ffe14d'], 8, 3.5);
-        break;
       case 'part':
         burst(x, 1.2, z, ['#8dff9c', '#fff'], 10, 3);
-        cash(x, z, '\u2714');
+        cash(x, z, e[4] ? '+' + e[4] + 's' : '\u2714');
+        if (tix.has(e[3])) {
+          const k = tix.get(e[3]);
+          k.classList.add('back'); // flash the time bar
+          setTimeout(() => k.classList.remove('back'), 600);
+        }
         break;
       case 'built':
         burst(x, 1.1, z, '#ffe14d', 8, 3);
@@ -609,6 +626,9 @@ function events(L) {
       case 'round':
         if (e[1] >= LAST_ROUND) banner('ROUND ' + e[1], 'FINAL RUSH');
         else banner('ROUND ' + e[1], 'GET READY');
+        break;
+      case 'boss':
+        rib('THE BIG BOSS IS HERE!');
         break;
       case 'wave':
         if (e[1] > 1) rib('WAVE ' + e[1] + '!');

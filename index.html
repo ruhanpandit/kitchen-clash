@@ -11,10 +11,10 @@
 <meta property="og:title" content="Kitchen Clash">
 <meta property="og:description" content="Co-op burger kitchen for up to 4 friends. Cook, serve and survive the rush.">
 <meta property="og:url" content="https://kitchenclash.netlify.app/">
-<meta property="og:image" content="https://kitchenclash.netlify.app/img/preview.jpg">
+<meta property="og:image" content="https://kitchenclash.netlify.app/img/preview.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Three chefs in a burger kitchen under the Kitchen Clash logo">
+<meta property="og:image:alt" content="Three chefs in a burger kitchen under the Kitchen Clash and Scorpions Bar &amp; Grill logos">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ee1d6b">
 <link rel="icon" href="img/icon.png">
@@ -25,24 +25,38 @@
 <canvas id="c"></canvas><div id="vig"></div>
 <div id="world"></div><div id="podium"></div>
 <div id="hud" class="hide">
+  <div id="clock" role="timer" aria-label="Time played">0:00</div>
   <div id="tix"></div>
   <div id="bank"><div id="money">$0</div><div id="hearts"><i class="on">&#9829;</i><i class="on">&#9829;</i><i class="on">&#9829;</i></div><div id="lost"></div><div id="dayl">ROUND 1</div><div id="wave"></div><div id="combo"></div></div>
   <div id="ribs"></div>
 </div>
 <div id="fx"><div id="count" class="hide"></div><div id="ban" class="hide"><img alt=""><div><div class="a"></div><div class="b"></div></div></div></div>
-<div id="touch" class="hide"><div id="stick"><i></i></div><button class="btn big" id="tA">USE</button><button class="btn" id="tD">DASH</button></div>
-<div id="corner"><button class="btn" id="bHelp">Help</button><button class="btn" id="bSnd" aria-label="Sound settings" aria-expanded="false">&#128266;</button><button class="btn" id="bCam" title="Rotate camera (C)">&#8635;</button></div>
+<div id="corner"><button class="btn" id="bHelp">Help</button><button class="btn" id="bSet" aria-label="Settings" title="Settings" aria-expanded="false">&#9881;&#xFE0E;</button><button class="btn" id="bCam" title="Rotate camera (C)">&#8635;</button></div>
 <button class="btn hide" id="quit">Quit</button>
 
-<div id="sound" class="panel hide" role="group" aria-label="Sound settings">
+<div id="settings" class="panel hide" role="dialog" aria-label="Settings">
+  <button id="bSetX" aria-label="Close settings">&times;</button>
+  <h2>Settings</h2>
+  <div class="cols">
+  <section id="volumes">
+  <h3>Volume</h3>
   <label><span>Master</span><input type="range" min="0" max="100" step="5" data-vol="master"><b></b></label>
   <label><span>Music</span><input type="range" min="0" max="100" step="5" data-vol="music"><b></b></label>
   <label><span>Effects</span><input type="range" min="0" max="100" step="5" data-vol="fx"><b></b></label>
   <label><span>Cooking</span><input type="range" min="0" max="100" step="5" data-vol="cook"><b></b></label>
   <button class="btn" id="bMute">Mute all</button>
+  </section>
+  <section id="keybinds">
+  <h3>Keybinds</h3>
+  <div id="binds"></div>
+  <div id="bindMsg" role="status"></div>
+  <button class="btn" id="bKeys">Reset keys</button>
+  </section>
+  </div>
 </div>
 <div id="menu" class="panel">
   <div id="logo"><img alt=""><span class="x">kitchen</span><span class="y">CLASH</span></div>
+  <img id="sign" src="img/scorpions_sign.png" alt="Scorpions Bar &amp; Grill" width="560" height="214">
   <label for="nick">Nickname</label><input id="nick" maxlength="14" autocomplete="off" spellcheck="false">
   <label>Chef hat color</label><div id="cols"></div>
   <div class="row"><button class="btn big" id="bHost">Create Kitchen</button></div>
@@ -58,15 +72,17 @@
 </div>
 <div id="help" class="panel hide">
   <h2>How to play Kitchen Clash</h2>
-  <p><kbd>WASD</kbd> / arrows move &nbsp; <kbd>E</kbd> or <kbd>Space</kbd> use &nbsp; <kbd>Shift</kbd> dash &nbsp; <kbd>C</kbd> camera &nbsp; <kbd>M</kbd> mute</p>
+  <p id="keyHelp"></p>
+  <p><b>Mouse or touch:</b> click or tap a spot to walk there. Tap a station and your chef walks over and uses it.</p>
   <ul>
   <li><b>Burger:</b> put a raw patty on a grill. When it shows a check, pick it up and take it to the buns.</li>
   <li><b>Fries:</b> use an empty fryer to start a batch, then grab them when they are done.</li>
   <li><b>Salad:</b> ready to go, take as many as you like.</li>
   <li><b>Soda:</b> ready to go, but your machine needs 10 seconds to pour the next one.</li>
-  <li><b>Serve:</b> bring items to the glowing belt one at a time. Each one is checked off the ticket, and you earn the money for what you serve.</li>
+  <li><b>Serve:</b> bring items to the white serving counter one at a time. Each one is checked off the ticket, wins back a little of that customer's time, and earns you money.</li>
   <li><b>Your own kitchen:</b> grills, fryers, the soda machine and the two yellow storage trays are private. Everyone uses the same spots, but you only see and use your own.</li>
   <li><b>Fire:</b> food left cooking too long catches fire. Grab it with empty hands to put the fire out, then throw it in the green bin.</li>
+  <li><b>The Big Boss:</b> every few rounds a big guy in a suit comes in alone and orders 3 burgers and 3 fries. Nobody else comes in until he is done.</li>
   <li><b>Waves:</b> customers come in groups that get bigger and less patient every round. Lose 3 customers and the game is over.</li></ul>
   <div class="row"><button class="btn" id="bHelpX">Got it</button></div>
 </div>
@@ -82,12 +98,14 @@
 <script src="js/rules.js"></script>
 <script src="js/simulation.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/images.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/food.js"></script>
-<script src="js/diner.js"></script>
 <script src="js/characters.js"></script>
+<script src="js/diner.js"></script>
 <script src="js/effects.js"></script>
 <script src="js/render.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/input.js"></script>
 <script src="js/network.js"></script>
 <script src="js/main.js"></script>

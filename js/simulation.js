@@ -22,6 +22,9 @@ class Sim {
     this.strikes = 0;
     this.round = 1;
     this.wave = 0;
+    this.clock = 0; // seconds played
+    this.bossIn = BOSS_FIRST + ((Math.random() * 2) | 0); // rounds until the Big Boss visits
+    this.bossAfter = 0; // he comes in after this wave, 0 for not this round
     this.queue = 0; // customers of this wave still walking in
     this.gone = []; // players who left, so their earnings still count
     this.served = 0;
@@ -35,15 +38,14 @@ class Sim {
   setup(p, i) {
     p.x = [-1.2, 1.2, -1.2, 1.2][i % 4];
     p.z = [-0.7, -0.7, 0.9, 0.9][i % 4];
-    p.vx = p.vz = p.kx = p.kz = 0;
+    p.vx = p.vz = 0;
     p.f = 0;
-    p.cd = 0;
     p.hold = null;
     // Grills, fryers, soda and storage are private: everyone has their own set at the same spots.
     // it: item on the station, p: cooking progress or soda cooldown. Burnt food is on fire.
     p.tl = TILES.map(() => ({ it: null, p: 0 }));
     p.sto = Array(STORAGE_SLOTS).fill(null);
-    p.st = { money: 0, cook: 0, fry: 0, grab: 0, serve: 0, burn: 0, bump: 0 };
+    p.st = { money: 0, cook: 0, fry: 0, grab: 0, serve: 0, burn: 0 };
   }
   add(id, name, color) {
     const p = { id, name, color, inp: { x: 0, z: 0 }, ack: 0 };
@@ -73,6 +75,12 @@ class Sim {
     if (this.wave) this.round++; // wave is 0 only before the very first round
     this.wave = 0;
     this.queue = 0;
+    this.bossAfter = 0;
+    if (--this.bossIn <= 0) {
+      const [a, b] = BOSS_EVERY;
+      this.bossIn = a + ((Math.random() * (b - a + 1)) | 0);
+      this.bossAfter = 1 + ((Math.random() * (Math.min(this.plan().waves, 4) - 1)) | 0);
+    }
     this.ev.push(['round', this.round]);
   }
   beginWave() {
@@ -97,12 +105,21 @@ class Sim {
         break;
       }
     }
+    this.addOrder(r);
+    this.queue--;
+  }
+  addOrder(r, wait = 1) {
     const items = RECIPES[r][1],
-      T = this.plan().patience(items.length);
+      T = this.plan().patience(items.length) * wait;
     const o = { id: this.oid++, r, t: T, T, got: items.map(() => 0), by: [] };
     this.od.push(o);
-    this.queue--;
     this.ev.push(['order', o.id]);
+  }
+  /* The Big Boss always has the counter to himself. */
+  spawnBoss() {
+    this.bossAfter = 0;
+    this.addOrder(BOSS, BOSS_WAIT);
+    this.ev.push(['boss']);
   }
   mult() {
     return Math.min(4, 1 + 0.5 * Math.floor(this.combo / 2));
@@ -127,7 +144,9 @@ class Sim {
     p.hold = null;
     p.st.serve++;
     if (o.got.includes(0)) {
-      this.ev.push(['part', T.x, T.z, o.id]);
+      const t = Math.min(o.T, o.t + o.T * TIME_BACK);
+      this.ev.push(['part', T.x, T.z, o.id, Math.round(t - o.t)]);
+      o.t = t;
       return;
     }
     this.od.splice(this.od.indexOf(o), 1);
@@ -231,7 +250,7 @@ class Sim {
       case 'T':
         if (!h) return this.deny(p);
         p.hold = null;
-        this.ev.push(['trash', T.x, T.z]);
+        this.tell(p, ['trash', T.x, T.z]);
         return;
       case 'V':
         if (!h) return this.deny(p);
@@ -249,44 +268,9 @@ class Sim {
     this.stepStations();
     this.stepShift();
   }
+  /* Players pass straight through each other. */
   stepPlayers() {
-    const P = [...this.pl.values()];
-    for (const p of P) stepBody(p, p.inp.x, p.inp.z);
-    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) this.bump(P[i], P[j]);
-    for (const p of P) if (p.bt > 0) p.bt -= DT;
-  }
-  bump(a, b) {
-    let dx = b.x - a.x,
-      dz = b.z - a.z;
-    const d = Math.hypot(dx, dz);
-    if (d >= R * 2) return;
-    if (d < 1e-4) {
-      dx = 1;
-      dz = 0;
-    } else {
-      dx /= d;
-      dz /= d;
-    }
-    const o = (R * 2 - d) / 2;
-    a.x -= dx * o;
-    a.z -= dz * o;
-    b.x += dx * o;
-    b.z += dz * o;
-    const rel = (a.vx + a.kx - b.vx - b.kx) * dx + (a.vz + a.kz - b.vz - b.kz) * dz;
-    if (rel > 3) {
-      const f = Math.min(rel * 0.62, 6.5);
-      a.kx -= dx * f * 0.7;
-      a.kz -= dz * f * 0.7;
-      b.kx += dx * f;
-      b.kz += dz * f;
-      if (!(a.bt > 0)) {
-        a.bt = 0.35;
-        (Math.hypot(a.kx, a.kz) > Math.hypot(b.kx, b.kz) ? a : b).st.bump++;
-        this.ev.push(['bump', (a.x + b.x) / 2, (a.z + b.z) / 2]);
-      }
-    }
-    collide(a);
-    collide(b);
+    for (const p of this.pl.values()) stepBody(p, p.inp.x, p.inp.z);
   }
   stepStations() {
     const burn = this.plan().burn;
@@ -309,6 +293,7 @@ class Sim {
       }
   }
   stepShift() {
+    if (this.ph !== 'lobby' && this.ph !== 'over') this.clock += DT;
     if (this.ph === 'prep') {
       if ((this.tm -= DT) <= 0) this.ph = 'play';
     } else if (this.ph === 'break') {
@@ -320,7 +305,10 @@ class Sim {
     } else if (this.ph === 'play') {
       const plan = this.plan();
       // the next wave walks in as soon as the last one is dealt with
-      if (!this.queue && !this.od.length && this.wave < plan.waves) this.beginWave();
+      if (!this.queue && !this.od.length) {
+        if (this.bossAfter && this.wave === this.bossAfter) this.spawnBoss();
+        else if (this.wave < plan.waves) this.beginWave();
+      }
       // a wave walks in one after another, half a second apart
       if (this.queue > 0 && this.od.length < 8 && (this.arrive -= DT) <= 0) {
         this.arrive = 0.5;
@@ -353,7 +341,6 @@ class Sim {
       ['fry', 'Fry Guru', 1],
       ['grab', 'Soda & Salad Boss', 0.95],
       ['burn', 'Kitchen Menace', 0.95],
-      ['bump', 'Human Bumper Car', 0.8],
     ];
     const c = [];
     for (const p of P) for (const [k, n, w] of titles) if (p.st[k]) c.push([p.id, n, (p.st[k] / tot(k)) * w]);
@@ -387,6 +374,7 @@ class Sim {
     return {
       ph: this.ph,
       tm: r(this.tm),
+      ck: Math.floor(this.clock),
       rd: this.round,
       wv: this.wave,
       nx: this.ph === 'break' ? r(this.tm) : 0,
@@ -403,10 +391,8 @@ class Sim {
         x: r(p.x),
         z: r(p.z),
         f: r(p.f),
-        vx: r(p.vx + p.kx),
-        vz: r(p.vz + p.kz),
-        kx: r(p.kx),
-        kz: r(p.kz),
+        vx: r(p.vx),
+        vz: r(p.vz),
         h: p.hold,
         ack: p.ack,
       })),

@@ -5,8 +5,8 @@ const sun = lights(scene, true);
 const RED = '#e9463f',
   WHT = '#fff4ea',
   BLU = '#2f7fc4';
-let beltT;
-const views = [];
+const views = [],
+  regulars = []; // the three customers in the left booth
 (function () {
   const st = new THREE.Group();
   const chk = tex(256, 256, (g, w) => {
@@ -34,9 +34,9 @@ const views = [];
   pad(-7.1, -2.5, 3.2, 4);
   pad(7.1, 1.5, 3.4, 5);
   // counters
-  for (const { x, z } of TILES) {
+  for (const { x, z, k } of TILES) {
     add(st, rbox(1, 0.74, 1, 0.01, 0.01), WHT, x, 0, z);
-    add(st, rbox(1, 0.12, 1, 0.01, 0.02), RED, x, 0.74, z);
+    add(st, rbox(1, 0.12, 1, 0.01, 0.02), k === 'V' ? '#ffffff' : RED, x, 0.74, z); // the serving counter is white
   }
   // cream inner lip and chrome kick strips
   const lip = (x, z, w, d) => {
@@ -149,46 +149,14 @@ const views = [];
     m.position.set(T.x, 0.64, T.z + 0.548);
     scene.add(m);
   }
-  // serving belt + pass-through frame
-  const BELT = TILES.filter((T) => T.k === 'V').reduce((a, T, i, all) => a + T.x / all.length, 0);
-  beltT = tex(128, 64, (g, w, h) => {
-    g.fillStyle = '#3b3f4b';
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = '#ffd84d';
-    for (const x of [12, 76]) {
-      g.beginPath();
-      g.moveTo(x, 10);
-      g.lineTo(x + 22, 32);
-      g.lineTo(x, 54);
-      g.lineTo(x + 14, 54);
-      g.lineTo(x + 36, 32);
-      g.lineTo(x + 14, 10);
-      g.fill();
-    }
-  });
-  beltT.wrapS = THREE.RepeatWrapping;
-  beltT.repeat.set(2, 1);
-  const bl = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.96, 0.74),
-    new THREE.MeshStandardMaterial({
-      map: beltT,
-      emissive: '#ffffff',
-      emissiveMap: beltT,
-      emissiveIntensity: 0.35,
-      roughness: 0.6,
-    }),
-  );
-  bl.rotation.x = -Math.PI / 2;
-  bl.position.set(BELT, Y + 0.075, -OZ);
-  bl.receiveShadow = true;
-  scene.add(bl);
-  add(st, rbox(2, 0.07, 0.94, 0.08, 0.02), mat('#c9d4dc', steel), BELT, Y, -OZ);
+  // pass-through frame over the serving counter
+  const PASS = TILES.filter((T) => T.k === 'V').reduce((a, T, i, all) => a + T.x / all.length, 0);
   for (const s of [-1, 1]) {
-    add(st, cyl(0.06, 0.06, 2.5), mat('#dfe7ec', steel), BELT + s * 1.12, 2.05, -OZ - 0.36);
-    const m = add(st, sph(0.09), '#ffc21f', BELT + s * 1.12, 3.32, -OZ - 0.36);
-    const sh = add(st, cyl(0.05, 0.16, 0.15), RED, BELT + s * 0.55, 3.0, -OZ - 0.36);
+    add(st, cyl(0.06, 0.06, 2.5), mat('#dfe7ec', steel), PASS + s * 1.12, 2.05, -OZ - 0.36);
+    const m = add(st, sph(0.09), '#ffc21f', PASS + s * 1.12, 3.32, -OZ - 0.36);
+    const sh = add(st, cyl(0.05, 0.16, 0.15), RED, PASS + s * 0.55, 3.0, -OZ - 0.36);
   }
-  add(st, rbox(2.5, 0.1, 0.12, 0.03, 0.02), RED, BELT, 3.14, -OZ - 0.36);
+  add(st, rbox(2.5, 0.1, 0.12, 0.03, 0.02), RED, PASS, 3.14, -OZ - 0.36);
   const bell = new THREE.Group();
   add(bell, cyl(0.13, 0.14, 0.03), '#3a2a20', 0, 0.015);
   add(
@@ -213,12 +181,13 @@ const views = [];
       add(st, cyl(0.012, 0.05, 0.09, 10), c, x + d, y + 0.245, z);
     }
   };
-  const table = (x0, z, w = 1.5, d = 1.2, food) => {
+  const table = (x0, z, w = 1.5, d = 1.2, food, bare) => {
     const x = near(x0);
     add(st, rbox(w, 0.09, d, 0.12, 0.03), RED, x, 0.86, z);
     add(st, rbox(w + 0.05, 0.04, d + 0.05, 0.12, 0.015), mat('#dfe7ec', steel), x, 0.84, z);
     add(st, cyl(0.07, 0.07, 0.84, 12), mat('#c9d4dc', steel), x, 0.42, z);
     add(st, cyl(0.34, 0.38, 0.05), mat('#c9d4dc', steel), x, 0.03, z);
+    if (bare) return;
     cond(x + w * 0.28, 0.95, z - d * 0.22);
     if (food) {
       const b = burger(['patty_c', 'cheese', 'lettuce_c']);
@@ -250,9 +219,47 @@ const views = [];
     add(st, cyl(0.05, 0.05, 0.62, 12), mat('#e6b8d2', steel), x, 0.32, z);
     add(st, cyl(0.22, 0.26, 0.04), mat('#c9d4dc', steel), x, 0.02, z);
   };
-  table(-8.8, 0.6, 1.4, 1.5, 1);
-  bench(-8.8, -0.95, 0);
-  bench(-8.8, 2.2, Math.PI);
+  // the regulars' booth: HX has a burger, RP and AK are reading menus
+  const BX = -8.3,
+    BZ = 0.1;
+  table(BX, BZ, 1.5, 1.5, 0, 1);
+  bench(BX, BZ - 1.45, 0, 1.6);
+  bench(BX, BZ + 1.5, Math.PI, 1.6);
+  {
+    const x = near(BX),
+      b = burger(['patty_c', 'cheese', 'lettuce_c']);
+    cond(x - 0.4, 0.95, BZ - 0.36);
+    add(st, cyl(0.33, 0.22, 0.045, 32), '#ffffff', x + 0.36, 0.975, BZ - 0.32);
+    b.position.set(x + 0.36, 1, BZ - 0.32);
+    st.add(b);
+    const menuT = new THREE.TextureLoader().load(MENU_IMG);
+    menuT.colorSpace = THREE.SRGBColorSpace;
+    menuT.anisotropy = 8;
+    const paper = new THREE.MeshStandardMaterial({ map: menuT, roughness: 0.7 });
+    for (const [name, dx, dz, look] of [
+      ['HX', 0.38, -1.36, 1],
+      ['RP', 0.38, 1.4, 3],
+      ['AK', -0.38, 1.4, 6],
+    ]) {
+      const c = chefM('#f3c39b', look);
+      c.g.position.set(x + dx, 0.5, BZ + dz);
+      c.g.rotation.y = dz > 0 ? Math.PI : 0;
+      c.g.scale.setScalar(1.08);
+      c.feet.forEach((f) => (f.position.z = 0.32));
+      c.hands.forEach((h, i) => h.position.set((i ? 1 : -1) * 0.24, 0.5, 0.36));
+      c.name = name;
+      c.tag = Math.sign(dx) * 0.12; // spread the name tags apart a little
+      scene.add(c.g);
+      regulars.push(c);
+      if (dz < 0) continue;
+      const m = add(scene, rbox(0.46, 0.02, 0.66, 0.02, 0.005), '#14130f', x + dx, 1.02, BZ + 0.4),
+        face = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.64), paper);
+      m.rotation.x = 0.42; // propped up toward the reader
+      face.rotation.x = -Math.PI / 2;
+      face.position.y = 0.022;
+      m.add(face);
+    }
+  }
   table(-8.2, -6.1, 1.5, 2.4);
   table(6.3, -7.3, 1.7, 1.3);
   bench(6.3, -8.7, 0, 1.7);
@@ -267,8 +274,6 @@ const views = [];
   bench(-10.4, 3.9, 0);
   for (const z of [-7, -6, -5]) stool(-6.8, z);
   for (const z of [-1.4, -0.2, 1]) stool(7.7, z);
-  stool(-11, -3);
-  stool(-11, -1.8);
   // back wall, blue posts, counter, shake machine, jukebox
   add(st, rbox(30, 5, 0.3, 0.02, 0.02), '#6fb4dd', 0, 0, -10.6);
   add(st, rbox(30, 0.5, 0.36, 0.02, 0.02), RED, 0, 1.4, -10.6);
@@ -345,27 +350,38 @@ const views = [];
   add(sm, cyl(0.34, 0.34, 0.08), RED, 0, 2.46);
   sm.position.set(-2.7, 0, -8.3);
   st.add(sm);
+  // restaurant sign, standing on the left and turned toward the kitchen
+  {
+    const g = new THREE.Group(),
+      logoT = new THREE.TextureLoader().load(LOGO_IMG);
+    logoT.colorSpace = THREE.SRGBColorSpace;
+    logoT.anisotropy = 8;
+    for (const x of [-0.7, 0.7]) {
+      add(g, cyl(0.05, 0.05, 1.5, 12), mat('#c9d4dc', steel), x, 0.75, -0.1);
+      add(g, cyl(0.2, 0.24, 0.05), mat('#c9d4dc', steel), x, 0.03, -0.1);
+    }
+    const board = new THREE.Group();
+    add(board, rbox(2.04, 1.78, 0.1, 0.03, 0.02), RED, 0, -0.89, -0.06);
+    board.add(
+      new THREE.Mesh(
+        new THREE.PlaneGeometry(1.9, 1.632),
+        new THREE.MeshStandardMaterial({
+          map: logoT,
+          roughness: 0.7,
+          emissive: '#ffffff',
+          emissiveMap: logoT,
+          emissiveIntensity: 0.6,
+        }),
+      ),
+    );
+    board.position.set(0, 1.55, 0);
+    board.rotation.x = -0.3; // leans back so it faces the camera
+    g.add(board);
+    g.position.set(-7.1, 0, -2.7);
+    g.rotation.y = Math.PI / 2;
+    scene.add(g);
+  }
   scene.add(bake(st));
-  const sg = tex(1024, 200, (g, w, h) => {
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.font = '900 112px "Arial Rounded MT Bold","Trebuchet MS",sans-serif';
-    g.shadowColor = '#ff2d7a';
-    g.shadowBlur = 34;
-    g.strokeStyle = '#ff4d92';
-    g.lineWidth = 12;
-    g.strokeText('KITCHEN CLASH', w / 2, h / 2);
-    g.shadowBlur = 0;
-    g.fillStyle = '#fff3c9';
-    g.fillText('KITCHEN CLASH', w / 2, h / 2);
-  });
-  const s = new THREE.Mesh(
-    new THREE.PlaneGeometry(6.4, 1.25),
-    new THREE.MeshBasicMaterial({ map: sg, transparent: true }),
-  );
-  s.position.set(-1.15, 0.46, OZ + 0.53);
-  s.scale.setScalar(0.43);
-  scene.add(s);
   // dynamic slots
   for (const T of TILES) {
     const v = { T, g: new THREE.Group(), s: '' };
@@ -406,3 +422,12 @@ const me0 = new THREE.Mesh(
 me0.rotation.x = -Math.PI / 2;
 me0.visible = false;
 scene.add(me0);
+/* where you tapped */
+const tapM = new THREE.Mesh(
+  new THREE.RingGeometry(0.17, 0.25, 28),
+  new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 }),
+);
+tapM.rotation.x = -Math.PI / 2;
+tapM.position.y = 0.035;
+tapM.visible = false;
+scene.add(tapM);

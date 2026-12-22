@@ -12,7 +12,7 @@ const RTC = {
   debug: 1,
 };
 const CODE_LENGTH = 6; // also the maxlength of #code in index.html
-const PRE = 'kitchenclash-v1-',
+const PRE = 'kitchenclash-v2-',
   Net = { peer: null, conns: new Map(), host: null, q: [], last: 0 };
 const msg = (t, ok) => {
   $('msg').textContent = t || '';
@@ -39,7 +39,6 @@ function enter(mode) {
   G.mode = mode;
   $('menu').classList.add('hide');
   $('quit').classList.remove('hide');
-  if (G.touch) $('touch').classList.remove('hide');
   msg('');
   clr();
 }
@@ -61,7 +60,7 @@ function leave(t) {
   G.code = null;
   ui = '';
   $('menu').classList.remove('hide');
-  for (const i of ['quit', 'lobby', 'over', 'touch', 'net']) $(i).classList.add('hide');
+  for (const i of ['quit', 'lobby', 'over', 'net']) $(i).classList.add('hide');
   $('bHost').disabled = $('bJoin').disabled = false;
   msg(t);
 }
@@ -157,9 +156,6 @@ function onConn(c) {
       p.f = num(m.f, 1e4);
       if (G.sim.ph !== 'over')
         G.sim.press(p, Number.isInteger(m.i) && m.i >= 0 && m.i < TILES.length ? m.i : -1);
-    } else if (m.t === 'd') {
-      if (p.cd < 0.12) p.cd = 0;
-      if (dash(p, num(m.x), num(m.z))) G.sim.ev.push(['dash', id]);
     } else if (m.t === 'bye') c.drop();
   });
   c.on('close', drop);
@@ -217,7 +213,7 @@ function onSnap(m) {
   const p = m.v.pl.find((q) => q.id === G.my);
   if (p) {
     if (!G.b) {
-      G.b = { x: p.x, z: p.z, f: p.f, vx: 0, vz: 0, kx: 0, kz: 0, cd: 0 };
+      G.b = { x: p.x, z: p.z, f: p.f, vx: 0, vz: 0 };
     } else {
       const h = G.hist[p.ack % 256];
       let dx, dz;
@@ -232,8 +228,6 @@ function onSnap(m) {
       if (d > 1.6) {
         G.b.x = p.x;
         G.b.z = p.z;
-        G.b.kx = p.kx;
-        G.b.kz = p.kz;
         G.hist = [];
       } else if (d > 0.015) {
         const k = d > 0.5 ? 0.5 : 0.22;

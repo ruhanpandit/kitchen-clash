@@ -11,6 +11,7 @@ function tick(now) {
   let dt = Math.min((now - lastT) / 1000, 0.3);
   lastT = now;
   acc += dt;
+  walkToTap();
   readInput();
   while (acc >= DT) {
     acc -= DT;
@@ -19,18 +20,6 @@ function tick(now) {
       const over = G.view.ph === 'over';
       if (!over) {
         stepBody(G.b, inp.x, inp.z);
-        for (const p of G.view.pl)
-          if (p.id !== G.my) {
-            const dx = G.b.x - p.x,
-              dz = G.b.z - p.z,
-              d = Math.hypot(dx, dz);
-            if (d < R * 2 && d > 0.01) {
-              const o = (R * 2 - d) * 0.5;
-              G.b.x += (dx / d) * o;
-              G.b.z += (dz / d) * o;
-              collide(G.b);
-            }
-          }
       }
       const q = ++G.seq;
       G.hist[q % 256] = { q, x: G.b.x, z: G.b.z };
@@ -216,51 +205,6 @@ function save() {
     $('cols').append(b);
   });
 })();
-/* Sound panel. The game keeps running while it is open. */
-function soundPanel(on) {
-  $('sound').classList.toggle('hide', !on);
-  $('bSnd').setAttribute('aria-expanded', on);
-  if (!on && $('sound').contains(document.activeElement)) document.activeElement.blur();
-}
-(function () {
-  let s = {};
-  try {
-    s = JSON.parse(localStorage.bdSound || '{}') || {};
-  } catch (e) {}
-  for (const r of $('sound').querySelectorAll('input')) {
-    const k = r.dataset.vol,
-      show = () => {
-        r.style.setProperty('--v', r.value + '%');
-        r.nextElementSibling.textContent = r.value;
-      };
-    if (Number.isFinite(s[k])) Snd.vol[k] = clamp(s[k], 0, 100);
-    r.value = Snd.vol[k];
-    show();
-    r.oninput = () => {
-      Snd.vol[k] = +r.value;
-      if (k === 'master') Snd.mute = false;
-      Snd.applyVolume();
-      show();
-    };
-    // let go: remember it and play a sample
-    r.onchange = () => {
-      try {
-        localStorage.bdSound = JSON.stringify(Snd.vol);
-      } catch (e) {}
-      if (k === 'fx' || k === 'master') Snd.play(['cooked']);
-      if (k === 'cook') Snd.play(['sear']);
-    };
-    // give the keyboard back to the game after a drag
-    r.onpointerup = r.onpointercancel = () => r.blur();
-  }
-  Snd.applyVolume();
-  $('sound').onkeydown = (e) => {
-    if (e.key === 'Escape') soundPanel(false);
-  };
-  addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('#sound, #bSnd')) soundPanel(false);
-  });
-})();
 $('bHost').onclick = () => hostGame(false);
 $('bSolo').onclick = () => hostGame(true);
 $('bJoin').onclick = joinGame;
@@ -272,8 +216,6 @@ $('bStart').onclick = $('bAgain').onclick = () => {
 };
 $('bHelp').onclick = () => help(!G.help);
 $('bHelpX').onclick = () => help(false);
-$('bSnd').onclick = () => soundPanel($('sound').classList.contains('hide'));
-$('bMute').onclick = () => Snd.toggle();
 $('bCam').onclick = turn;
 $('quit').onclick = () => {
   for (const c of Net.conns.values()) if (c.open) c.send({ t: 'bye' });

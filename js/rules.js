@@ -2,7 +2,7 @@
 'use strict';
 
 /* A salad  B buns  M raw patties  G grill  F fryer  S soda  E extinguisher (decoration)
-   T trash  V serving belt  s private storage  c plain counter  # corner  . floor */
+   T trash  V serving counter  s private storage  c plain counter  # corner  . floor */
 const MAP = ['#cAVVc#', 'B.....F', 'G.....F', 'G.....c', 'M.....S', '#cssTcE'];
 const W = MAP[0].length,
   H = MAP.length,
@@ -38,13 +38,19 @@ const RECIPES = [
   ['Big Combo', ['burger', 'fries', 'salad', 'soda'], 13, 3],
   ['Family Feast', ['burger', 'burger', 'fries', 'fries', 'soda'], 18, 1.5],
   ['Party Platter', ['burger', 'burger', 'fries', 'fries', 'fries', 'salad'], 25, 1],
+  ['The Big Boss', ['burger', 'burger', 'burger', 'fries', 'fries', 'fries'], 1, 0], // weight 0: never picked at random
 ];
+const BOSS = RECIPES.length - 1;
 const PRICE = { burger: 6, fries: 4, salad: 3, soda: 3 };
 
 /* ---- Difficulty. Everything that makes a round harder is here. ---- */
 const LAST_ROUND = 50; // its waves never stop, so nobody gets past it
 const BREATHER = 8; // quiet seconds between rounds
 const MAX_LOST = 3; // lost customers before the game ends
+const TIME_BACK = 0.15; // share of a customer's patience returned for each item, except the last
+const BOSS_FIRST = 4; // the Big Boss first shows up in this round or the next one
+const BOSS_EVERY = [3, 5]; // then once every 3 to 5 rounds
+const BOSS_WAIT = 1.3; // he is a little more patient, since the order is huge
 const TEAM = {
   // by number of players: how big waves are, and how much longer customers wait
   1: { size: 0.58, wait: 1.25 },
@@ -65,7 +71,8 @@ function roundPlan(round, players, wave = 0) {
   return {
     waves: final ? Infinity : Math.min(2 + Math.floor(round / 5), 6),
     size: Math.max(1, Math.round((1 + 3.4 * ramp + over * 0.4) * team.size)), // customers per wave
-    patience: (items) => (wait + perItem * items) * team.wait,
+    // bigger orders start with less time, because serving each part gives some back
+    patience: (items) => ((wait + perItem * items) * team.wait) / (1 + TIME_BACK * (items - 1)),
     burn: 12 - 6 * ramp, // seconds before finished food catches fire
   };
 }
@@ -111,18 +118,14 @@ function stepBody(b, ix, iz) {
   const a = 1 - Math.exp(-(l > 0.05 ? 16 : 20) * DT);
   b.vx += (ix * SPEED - b.vx) * a;
   b.vz += (iz * SPEED - b.vz) * a;
-  const kd = Math.exp(-6.5 * DT);
-  b.kx *= kd;
-  b.kz *= kd;
-  if (b.cd > 0) b.cd -= DT;
   if (l > 0.05) {
     const t = Math.atan2(ix, iz);
     let d = t - b.f;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     b.f += d * (1 - Math.exp(-20 * DT));
   }
-  b.x += (b.vx + b.kx) * DT;
-  b.z += (b.vz + b.kz) * DT;
+  b.x += b.vx * DT;
+  b.z += b.vz * DT;
   collide(b);
 }
 function collide(b) {
@@ -145,19 +148,4 @@ function collide(b) {
     }
   b.x = clamp(b.x, 1 - W / 2 + R, W / 2 - 1 - R);
   b.z = clamp(b.z, 1 - H / 2 + R, H / 2 - 1 - R);
-}
-function dash(b, x, z) {
-  if (b.cd > 0) return false;
-  const l = Math.hypot(x, z);
-  if (l < 0.05) {
-    x = Math.sin(b.f);
-    z = Math.cos(b.f);
-  } else {
-    x /= l;
-    z /= l;
-  }
-  b.kx = x * 11;
-  b.kz = z * 11;
-  b.cd = 0.65;
-  return true;
 }

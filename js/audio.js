@@ -156,15 +156,11 @@ const Snd = {
         this.tone(110, 0.18, 'triangle', 0.4, 0, 60);
         this.hiss(0.12, 900, 0.25);
         break;
-      case 'bump':
-        this.tone(150, 0.16, 'sine', 0.55, 0, 70);
-        this.tone(520, 0.1, 'triangle', 0.12, 0, 260);
-        break;
-      case 'dash':
-        this.hiss(0.2, 700, 0.3, 'bandpass', 0, 1, 2400);
-        break;
       case 'count':
         this.tone(e[1] === 1 ? 880 : 660, 0.22, 'triangle', 0.3);
+        break;
+      case 'boss':
+        this.jingle([98, 0, 98, 0, 147, 131], 'sawtooth', 0.16, 0.13);
         break;
       case 'round':
         this.jingle([523, 659, 784, 1047, 0, 784, 1047], 'triangle', 0.24, 0.1);
@@ -236,7 +232,6 @@ const Snd = {
       this.out.gain.value = this.mute ? 0 : 0.55 * g('master');
       for (const k in this.bus) this.bus[k].gain.value = g(k);
     }
-    $('bSnd').innerHTML = this.mute || !this.vol.master ? '&#128263;' : '&#128266;';
     $('bMute').textContent = this.mute ? 'Unmute' : 'Mute all';
   },
   toggle() {
