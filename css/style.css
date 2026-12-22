@@ -1063,3 +1063,23 @@ input:focus {
     box-shadow: none;
   }
 }
+/* volume rows line up with the keybind rows next to them */
+.bind.head {
+  height: 18px;
+}
+#settings label {
+  height: 32px;
+  margin: 0 0 5px;
+}
+@media (min-width: 701px) {
+  body:not(.touch) #volumes {
+    display: flex;
+    flex-direction: column;
+  }
+  body:not(.touch) #volumes h3 {
+    margin-bottom: 31px; /* leaves room for the Primary / Alternate headings */
+  }
+  body:not(.touch) #bMute {
+    margin: auto auto 0;
+  }
+}
